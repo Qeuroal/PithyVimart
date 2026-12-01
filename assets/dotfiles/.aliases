@@ -172,6 +172,8 @@ alias tts='tmux attach -t src'
 alias ttp='tmux attach -t pp'
 alias ttn='tmux attach -t note'
 alias ttt='tmux attach -t tmp'
+## use tformula to render mathematical formula
+alias fta='tformula -- tmux attach-session' # 在 tmux 外连接会话并渲染公式
 
 # tar
 alias tarx='tar -zxvf'
