@@ -172,8 +172,15 @@ alias tts='tmux attach -t src'
 alias ttp='tmux attach -t pp'
 alias ttn='tmux attach -t note'
 alias ttt='tmux attach -t tmp'
-## use tformula to render mathematical formula
-alias fta='tformula -- tmux attach-session' # 在 tmux 外连接会话并渲染公式
+# 仅在 tmux 外用 tformula 连接会话并渲染公式
+fta() {
+  if [[ -n "${TMUX:-}" ]]; then
+    printf '%s\n' 'ERROR: fta 不能在 tmux 内使用.'
+    return 0
+  fi
+
+  tformula -- tmux attach-session "$@"
+}
 
 # tar
 alias tarx='tar -zxvf'
