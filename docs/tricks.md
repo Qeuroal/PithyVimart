@@ -15,3 +15,10 @@
 - [Neovim 变量：v:servername](https://neovim.io/doc/user/vvars/#v%3Aservername)
 - [启动过程](https://neovim.io/doc/user/starting/#initialization)
 
+# 在当前窗口重启 Neovim 并重新加载配置
+
+在 Neovim 0.12 中, 保存所有改动后执行 `:restart`, 或在 Normal 模式按 `ZR`.
+Neovim 会重新读取启动配置, 并在当前界面恢复打开的文件, 标签页和分屏.
+具体恢复哪些内容由 `sessionoptions` 决定.
+
+详见 `:help :restart` 和 `:help 'sessionoptions'`.
