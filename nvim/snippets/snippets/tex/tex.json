@@ -1,7 +1,7 @@
 {
   "Inline Math — $ $": {
     "prefix": "im",
-    "body": "\\$ ${1} \\$${0}",
+    "body": "\\$${1}\\$${0}",
     "description": "Inline Math"
   },
   "Bold Italic Math": {
