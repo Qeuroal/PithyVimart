@@ -19,7 +19,7 @@ function install_dependency_on_mac() {
 
 # {{{> install fonts
 function install_fonts_on_mac() {
-  if [ ! -e "./assets/remote/font/fonts.tar.gz" ]; then
+  if [[ ! -e "./assets/remote/font/fonts.tar.gz" ]]; then
     clprint "warning" "The fonts.tar.gz file does not exist. Cancel font installation..."
     return
   fi

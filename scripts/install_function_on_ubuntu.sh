@@ -25,7 +25,7 @@ function install_dependency_on_ubuntu() {
   asroot apt-get update
 
   version=$(get_ubuntu_version)
-  if [ $version -eq 14 ];then
+  if [[ "$version" == "14" ]]; then
     asroot apt-get install -y cmake3
   else
     asroot apt-get install -y cmake

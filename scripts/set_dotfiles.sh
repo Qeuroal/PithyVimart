@@ -16,7 +16,7 @@ function is_gnu_sed() {
 
 function sed_improt_prelude ()
   {
-    if [ $# -ne 3 ]; then
+    if [[ $# -ne 3 ]]; then
       clprint "error" "parameter error: expect 1 parameters."
       return
     fi
@@ -42,7 +42,7 @@ function sed_improt_prelude ()
 
 function preimport_gitconfig ()
   {
-    if [ $# -ne 2 ]; then
+    if [[ $# -ne 2 ]]; then
       clprint "error" "parameter error: expect 1 parameters."
       return
     fi
@@ -54,7 +54,7 @@ function preimport_gitconfig ()
 
 function preimport_sshconfig ()
   {
-    if [ $# -ne 2 ]; then
+    if [[ $# -ne 2 ]]; then
       clprint "error" "parameter error: expect 1 parameters."
       return
     fi
@@ -66,7 +66,7 @@ function preimport_sshconfig ()
 
 function import_tmux_conf ()
   {
-    if [ $# -ne 2 ]; then
+    if [[ $# -ne 2 ]]; then
       clprint "error" "parameter error: expect 1 parameters."
       return
     fi
@@ -83,7 +83,7 @@ function import_configure ()
     local import_signal=""
     local hook_func=""
 
-    if [ $# -eq 3 ]; then
+    if [[ $# -eq 3 ]]; then
       destfilepath="$1"
       import_signal="$2"
       hook_func="$3"
@@ -100,7 +100,7 @@ function import_configure ()
       return
     fi
 
-    if [ `cat ${destfilepath} | grep -c "$import_signal"` = 0 ]; then
+    if [[ "$(grep -c -- "$import_signal" < "$destfilepath")" == "0" ]]; then
       # preimport_* 函数自行导入 import signal
       [[ ! "$hook_func" =~ "preimport_" ]] && (echo '' | tee -a ${destfilepath} > /dev/null; echo "$import_signal" | tee -a ${destfilepath} > /dev/null)
       $hook_func "${destfilepath}" "${import_signal}"
@@ -115,12 +115,12 @@ function configure_shell_config() {
   local destFile=".zshrc"
   local srcpath=${PWD}
   local destpath=$HOME
-  if [ "$#" = "1" ]; then
+  if [[ $# -eq 1 ]]; then
     destFile="$1"
-  elif [ "$#" = "2" ]; then
+  elif [[ $# -eq 2 ]]; then
     destFile="$1"
     destpath="$2"
-  elif [ "$#" = "3" ]; then
+  elif [[ $# -eq 3 ]]; then
     destFile="$1"
     srcpath="$2"
     destpath="$3"
@@ -128,7 +128,7 @@ function configure_shell_config() {
 
   local destfilepath="${destpath}/${destFile}"
 
-  if [ ! -e "${PITHY_CONFIG_PATH}/.shell_config" ]; then
+  if [[ ! -e "${PITHY_CONFIG_PATH}/.shell_config" ]]; then
     clprint "warning" "File .shell_config does not exist."
     return
   fi
@@ -148,17 +148,17 @@ function configure_shell_config() {
 
 #{{{> link dotfiles
 function link_dotfiles() {
-  if [ -d "$PITHY_CONFIG_PATH" ]; then
-    if [ -L "$PITHY_CONFIG_PATH" ]; then
+  if [[ -d "$PITHY_CONFIG_PATH" ]]; then
+    if [[ -L "$PITHY_CONFIG_PATH" ]]; then
       unlink $PITHY_CONFIG_PATH
     else
       mv $PITHY_CONFIG_PATH $PITHY_CONFIG_PATH.bak
     fi
-  elif [ -e "$PITHY_CONFIG_PATH" ]; then
+  elif [[ -e "$PITHY_CONFIG_PATH" ]]; then
     mv $PITHY_CONFIG_PATH $PITHY_CONFIG_PATH.bak
   fi
 
-  if [ ! -d "$HOME/.config" ]; then
+  if [[ ! -d "$HOME/.config" ]]; then
     mkdir -p "$HOME/.config"
   fi
 

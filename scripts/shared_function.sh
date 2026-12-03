@@ -16,10 +16,10 @@ function copy_files() {
 
   local srcpath=${PWD}
   local destpath=$HOME
-  if [ "$#" = "1" ]; then
+  if [[ $# -eq 1 ]]; then
     srcpath=${PWD}
     destpath="$1"
-  elif [ "$#" = "2" ]; then
+  elif [[ $# -eq 2 ]]; then
     srcpath="$1"
     destpath="$2"
   fi
@@ -34,7 +34,7 @@ function copy_files() {
 function is_exist_file()
   {
     local filename=$1
-    if [ -f $filename ]; then
+    if [[ -f "$filename" ]]; then
       echo 1
     else
       echo 0
@@ -114,7 +114,7 @@ function get_now_timestamp() {
 function has_sudo() {
   sudo -v &>/dev/null
   # sudo or root
-  if [ $? -ne 0 ] && [ "$(id -u)" != "0" ]; then
+  if [[ $? -ne 0 && "$(id -u)" != "0" ]]; then
     echo 0
   else
     echo 1
@@ -124,7 +124,7 @@ function has_sudo() {
 
 #{{{> asroot
 function asroot() {
-  if [ "$(id -u)" -eq 0 ]; then
+  if [[ "$(id -u)" == "0" ]]; then
     "$@"
   else
     sudo "$@"
