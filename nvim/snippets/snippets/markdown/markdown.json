@@ -57,6 +57,51 @@
     ],
     "description": "math block"
   },
+  "Bold Italic Math": {
+    "prefix": "MBI",
+    "body": "\\\\boldsymbol{${1}}${0}",
+    "description": "math bold and italic font"
+  },
+  "Bold Upright Math": {
+    "prefix": "MBF",
+    "body": "\\\\mathbf{${1}}${0}",
+    "description": "Insert a bold matrix or tensor symbol"
+  },
+  "Calligraphic Math": {
+    "prefix": "MCA",
+    "body": "\\\\mathcal{${1}}${0}",
+    "description": "Insert a calligraphic set symbol"
+  },
+  "Blackboard Bold Math": {
+    "prefix": "MBB",
+    "body": "\\\\mathbb{${1}}${0}",
+    "description": "Insert a blackboard bold symbol"
+  },
+  "Math Operator": {
+    "prefix": "MOP",
+    "body": "\\\\operatorname{${1}}${0}",
+    "description": "Insert an upright function or operator name"
+  },
+  "Upright Math": {
+    "prefix": "MRM",
+    "body": "\\\\mathrm{${1}}${0}",
+    "description": "Insert upright text for units or abbreviations"
+  },
+  "Subscript": {
+    "prefix": "__",
+    "body": "_{${1}}${0}",
+    "description": "subscript"
+  },
+  "Superscript": {
+    "prefix": "**",
+    "body": "^{${1}}${0}",
+    "description": "superscript"
+  },
+  "Differential": {
+    "prefix": "MDF",
+    "body": "\\\\mathrm{d}${1:x}${0}",
+    "description": "Insert an upright differential"
+  },
   "highlight": {
     "prefix": ["highlight", "hl"],
     "body": [

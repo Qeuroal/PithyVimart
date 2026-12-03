@@ -1,13 +1,23 @@
 {
   "Inline Math — $ $": {
-    "prefix": "im",
+    "prefix": ["inmath", "im"],
     "body": "\\$${1}\\$${0}",
     "description": "Inline Math"
   },
   "Bold Italic Math": {
-    "prefix": "bi",
-    "body": "\\\\boldsymbol{${1:text}}${0}",
+    "prefix": ["MBI"],
+    "body": "\\\\boldsymbol{${1}}${0}",
     "description": "math bold and italic font"
+  },
+  "Math Operator": {
+    "prefix": "MOP",
+    "body": "\\\\operatorname{${1}}${0}",
+    "description": "Insert an upright function or operator name"
+  },
+  "Differential": {
+    "prefix": "MDF",
+    "body": "\\\\mathrm{d}${1:x}${0}",
+    "description": "Insert an upright differential"
   },
   "New Command for User Highlight": {
     "prefix": "newchl",
