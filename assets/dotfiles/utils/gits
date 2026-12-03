@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+
+pulleach() {
+  local repos_dir="${1-$HOME/.agents/skills}"
+  local repo
+
+  if [[ $# -gt 1 ]]; then
+    printf 'Usage: pulleach [repos-dir]\n' >&2
+    return 1
+  fi
+
+  if [[ ! -d "$repos_dir" ]]; then
+    printf 'Repository directory not found: %s\n' "$repos_dir" >&2
+    return 1
+  fi
+
+  if [[ -n "${ZSH_VERSION:-}" ]]; then
+    setopt localoptions nonomatch
+  fi
+
+  for repo in "$repos_dir"/*/; do
+    [[ -d "$repo/.git" ]] || continue
+    echo ">>> Updating ${repo%/}"
+    git -C "$repo" pull --ff-only || return 1
+  done
+}
