@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 pulleach() {
-  local repos_dir="${1-$HOME/.agents/skills}"
+  local repos_dir="${1-./}"
   local repo
 
   if [[ $# -gt 1 ]]; then
