@@ -1,0 +1,24 @@
+package,description
+curl,Command-line tool and library for transferring data with URLs
+fd,Fast and user-friendly alternative to find
+fd-find,Fast and user-friendly alternative to find
+fontconfig,Library for configuring and customizing font access
+fzf,Command-line fuzzy finder
+gcc,GNU Compiler Collection (C and C++ frontends)
+git,Distributed version control system
+glibc-devel,Object files for development using standard C libraries
+gnu-sed,GNU implementation of the sed stream editor
+gnu-tar,GNU version of the tar archiving utility
+gzip,GNU compression utility
+lazygit,Simple terminal UI for Git commands
+make,GNU utility for automating builds
+neovim,Vim-based text editor
+node,"Open-source, cross-platform JavaScript runtime"
+nodejs,"Open-source, cross-platform JavaScript runtime"
+npm,JavaScript package manager
+python,The Python programming language
+python3,The Python programming language
+ripgrep,Line-oriented recursive search tool
+tar,Utility for creating and extracting tar archives
+tmux,Terminal multiplexer
+unzip,Utility for extracting and viewing ZIP archives

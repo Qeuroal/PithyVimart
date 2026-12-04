@@ -13,44 +13,36 @@ function install_fonts_on_linux() {
   fi
   # echo -e "\033[32m==> Installing fonts...\033[0m"
   clprint "info" "Installing fonts..."
-  mkdir -p ~/.local/share/fonts
+  if ! mkdir -p ~/.local/share/fonts; then
+    clprint "error" "Could not create the font directory."
+    return
+  fi
 
   # 解压fonts
-  tar -zxvf ./assets/remote/font/fonts.tar.gz -C ./
+  if ! tar -zxvf ./assets/remote/font/fonts.tar.gz -C ./; then
+    clprint "error" "Font archive extraction failed."
+    return
+  fi
 
-  # install Droid Sans Mono Nerd Font Complete
-  # rm -rf ~/.local/share/fonts/Droid\ Sans\ Mono\ Nerd\ Font\ Complete.otf
-  # cp ./fonts/Droid\ Sans\ Mono\ Nerd\ Font\ Complete.otf ~/.local/share/fonts
+  # Droid Sans Mono Nerd Font
   rm -rf ~/.local/share/fonts/droid_sans_mono
   cp -rf ./fonts/droid_sans_mono ~/.local/share/fonts
-
-  # install MesloLGS
-  # rm -rf ~/.local/share/fonts/MesloLGS\ NF\ Bold\ Italic.ttf
-  # rm -rf ~/.local/share/fonts/MesloLGS\ NF\ Bold.ttf
-  # rm -rf ~/.local/share/fonts/MesloLGS\ NF\ Italic.ttf
-  # rm -rf ~/.local/share/fonts/MesloLGS\ NF\ Regular.ttf
-
-  # cp -f ./fonts/MesloLGS\ NF\ Bold\ Italic.ttf ~/.local/share/fonts
-  # cp -f ./fonts/MesloLGS\ NF\ Bold.ttf ~/.local/share/fonts
-  # cp -f ./fonts/MesloLGS\ NF\ Italic.ttf ~/.local/share/fonts
-  # cp -f ./fonts/MesloLGS\ NF\ Regular.ttf ~/.local/share/fonts
+  # MesloLGS
   rm -rf ~/.local/share/fonts/meslolgs
   cp -rf ./fonts/meslolgs ~/.local/share/fonts
 
-  # install JetBrainsMono
-  # rm -rf ~/.local/share/fonts/JetBrainsMono\-Regular.ttf
-  # rm -rf ~/.local/share/fonts/JetBrainsMonoNL\-Regular.ttf
-
-  # cp -f ./fonts/JetBrainsMonoNL\-Regular.ttf ~/.local/share/fonts
-  # cp -f ./fonts/JetBrainsMono\-Regular.ttf ~/.local/share/fonts
-
+  # JetBrainsMono
   rm -rf ~/.local/share/fonts/jetbrainsmono
   cp -rf ./fonts/jetbrainsmono ~/.local/share/fonts
 
   # 删除fonts
   rm -rf ./fonts
 
-  fc-cache -vf ~/.local/share/fonts
+  if command -v fc-cache >/dev/null 2>&1; then
+    fc-cache -vf ~/.local/share/fonts || clprint "error" "Font cache refresh failed."
+  else
+    clprint "warning" "Fonts copied, but fc-cache is unavailable. Install fontconfig to refresh the font cache."
+  fi
 }
 # <}}}
 

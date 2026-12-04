@@ -4,20 +4,33 @@ source ${PWD}/scripts/prints.sh
 
 # {{{> 安装fedora必备软件
 function install_software_on_fedora() {
-  ask_confirmation "Install dependencies?" || { clprint "warning" "Skipped software installation..."; return 0; }
   if [[ "$(has_sudo)" == "0" ]]; then
-    clprint "warning" "You are not the root user."
+    clprint "error" "Package installation requires root or sudo access."
     return
   fi
 
-  clprint "info" "Installing softwares..."
-
-  # asroot dnf install -y vim-enhanced ctags automake gcc gcc-c++ kernel-devel cmake python-devel python3-devel fontconfig ack git
-  asroot dnf install -y vim-enhanced ctags gcc make gcc gcc-c++ cmake python3-devel fontconfig ripgrep fzf
-  # node.js
-  asroot dnf install -y npm
-  # snack.nvim 依赖: fd-find
-  asroot dnf install fd-find
+  local required_packages=(neovim git ripgrep fd-find gcc glibc-devel make curl tar gzip unzip fontconfig npm)
+  local optional_packages=(fzf tmux python3)
+  printf 'Required packages\n'
+  print_package_info "${required_packages[@]}"
+  printf '\n'
+  printf 'Optional packages\n'
+  print_package_info fzf lazygit tmux python3
+  printf '\n'
+  if ask_confirmation "Install the required packages?"; then
+    asroot dnf install -y "${required_packages[@]}" || clprint "error" "Required package installation failed."
+  fi
+  if ask_confirmation "Install the optional packages?"; then
+    if ! command -v lazygit >/dev/null 2>&1; then
+      if [[ -n "$(dnf -q repoquery --available --queryformat '%{name}' lazygit)" ]]; then
+        optional_packages+=(lazygit)
+      else
+        clprint "warning" \
+          "Lazygit is unavailable in the enabled repositories. See https://github.com/jesseduffield/lazygit#installation"
+      fi
+    fi
+    asroot dnf install -y "${optional_packages[@]}" || clprint "error" "Optional package installation failed."
+  fi
 }
 # <}}}
 
