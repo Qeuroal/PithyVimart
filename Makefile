@@ -6,6 +6,7 @@ SHELL := /bin/bash
 	l local \
 	ul unlocal \
 	build \
+	enhance \
 	sa set_all \
 	sd set_dotfiles \
 	st set_templates \
@@ -37,6 +38,9 @@ ul unlocal:
 
 build: set_all
 	@bash scripts/install.sh
+
+enhance:
+	@bash scripts/install_enhancements.sh
 
 sa set_all: set_dotfiles set_templates set_profiles
 

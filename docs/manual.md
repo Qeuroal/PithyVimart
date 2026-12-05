@@ -31,6 +31,45 @@
     nvim --version
     ```
 
-# 手动安装 eza
+# 手动安装命令行增强工具
 
-Linux 可从 [eza Releases](https://github.com/eza-community/eza/releases) 下载, macOS 可运行 `brew install eza`.
+## 下载可执行文件
+
+在发布页的 Assets 中选择与系统和 CPU 架构匹配的预编译压缩包. 用 `uname -m` 查看架构. `x86_64` 对应 Intel 和 AMD 的 64 位处理器, `aarch64` 或 `arm64` 对应 64 位 ARM.
+
+| 工具 | 下载地址 | 解压后的可执行文件 |
+| --- | --- | --- |
+| eza | [eza Releases](https://github.com/eza-community/eza/releases/latest) | `eza` |
+| Yazi | [Yazi Releases](https://github.com/sxyazi/yazi/releases/latest) | `yazi`、`ya` |
+| dust | [dust Releases](https://github.com/bootandy/dust/releases/latest) | `dust` |
+| Lazygit | [Lazygit Releases](https://github.com/jesseduffield/lazygit/releases/latest) | `lazygit` |
+| bat | [bat Releases](https://github.com/sharkdp/bat/releases/latest) | `bat` |
+| zoxide | [zoxide Releases](https://github.com/ajeetdsouza/zoxide/releases/latest) | `zoxide` |
+| Starship | [Starship Releases](https://github.com/starship/starship/releases/latest) | `starship` |
+| delta | [delta Releases](https://github.com/dandavison/delta/releases/latest) | `delta` |
+| uv | [uv Releases](https://github.com/astral-sh/uv/releases/latest) | `uv`、`uvx` |
+
+macOS 上也可以用 `brew install eza` 安装 eza. Yazi 的软件源和可选预览依赖见 [Yazi 官方安装说明](https://yazi-rs.github.io/docs/installation/).
+
+## 安装到用户目录
+
+1. 解压下载的压缩包, 进入可执行文件所在的目录. 如果文件位于解压目录的 `bin/` 下, 进入该子目录.
+
+1. 把可执行文件安装到 `~/.local/bin`. 以下以 eza 为例.
+
+    ```bash
+    mkdir -p "$HOME/.local/bin"
+    install -m 755 ./eza "$HOME/.local/bin/"
+    ```
+
+    安装 dust 时把 `./eza` 换成 `./dust`. Yazi 的压缩包包含两个命令, 可以一起安装.
+
+    ```bash
+    install -m 755 ./yazi ./ya "$HOME/.local/bin/"
+    ```
+
+1. 打开新终端, 运行 `command -v eza` 和 `eza --version` 验证安装. 如果找不到命令, 把下面这行加入 Bash 的 `~/.bashrc` 或 Zsh 的 `~/.zshrc`, 再打开一个新终端.
+
+    ```bash
+    export PATH="$HOME/.local/bin:$PATH"
+    ```

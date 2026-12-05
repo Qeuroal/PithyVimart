@@ -1,11 +1,16 @@
 package,description
+bat,Cat clone with syntax highlighting and Git integration
 curl,Command-line tool and library for transferring data with URLs
+du-dust,More intuitive version of du written in Rust
+dust,More intuitive version of du written in Rust
+eza,Modern alternative to ls
 fd,Fast and user-friendly alternative to find
 fd-find,Fast and user-friendly alternative to find
 fontconfig,Library for configuring and customizing font access
 fzf,Command-line fuzzy finder
 gcc,GNU Compiler Collection (C and C++ frontends)
 git,Distributed version control system
+git-delta,Syntax-highlighting pager for Git and diff output
 glibc-devel,Object files for development using standard C libraries
 gnu-sed,GNU implementation of the sed stream editor
 gnu-tar,GNU version of the tar archiving utility
@@ -19,6 +24,10 @@ npm,JavaScript package manager
 python,The Python 3 programming language
 python3,The Python 3 programming language
 ripgrep,Line-oriented recursive search tool
+starship,Minimal and customizable prompt for any shell
 tar,Utility for creating and extracting tar archives
 tmux,Terminal multiplexer
 unzip,Utility for extracting and viewing ZIP archives
+uv,Python package and project manager written in Rust
+yazi,Terminal file manager written in Rust
+zoxide,Smarter cd command

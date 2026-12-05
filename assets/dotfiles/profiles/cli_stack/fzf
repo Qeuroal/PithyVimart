@@ -18,7 +18,15 @@ elif command -v rg &> /dev/null; then
 fi
 
 # local variables
-local_file_or_dir_fzf_preview='if [ -d {} ]; then if command -v eza >/dev/null 2>&1; then eza --tree --color=always {} | head -n 200; else ls -la {}; fi; elif command -v bat >/dev/null 2>&1; then bat --style=numbers --color=always --line-range=:1024 {}; else head -n 1024 {}; fi'
+local_file_or_dir_fzf_preview='if [ -d {} ]; then
+  if command -v eza >/dev/null 2>&1; then eza --tree --color=always {} | head -n 200; else ls -la {}; fi
+elif command -v bat >/dev/null 2>&1; then
+  bat --style=numbers --color=always --line-range=:1024 {}
+elif command -v batcat >/dev/null 2>&1; then
+  batcat --style=numbers --color=always --line-range=:1024 {}
+else
+  head -n 1024 {}
+fi'
 
 # multi & theme
 export FZF_DEFAULT_OPTS=$'--multi
