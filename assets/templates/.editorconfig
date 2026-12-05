@@ -42,8 +42,8 @@ indent_style = tab
 tab_width = 2
 
 [*.md]
-# 将 Tab 字符的显示宽度设置为 3
-tab_width = 3
+# 将 Tab 字符的显示宽度设置为 4
+tab_width = 4
 # WARNING: 禁用自动删除行尾空格, Markdown 中行尾打两个空格代表"强制换行"
 trim_trailing_whitespace = false
 
