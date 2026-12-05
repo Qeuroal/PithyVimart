@@ -27,11 +27,7 @@
         - `git clone https://github.com/Qeuroal/PithyVimart.git --recursive -b dev`
 1. 按需运行命令
     - 安装 PithyVimart: `make`
-    - 安装依赖: `make build`. 默认更新 submodule, 即先运行下面的命令
-        ```bash
-        git submodule init
-        git submodule update
-        ```
+    - 配置 dotfiles 并安装依赖: `make build`. 如果需要随项目安装字体, 先运行 `make gsu` 下载字体.
     - 彻底删除 PithyVimart: `make cleanall` 或 `make ca`
 
 # 安装
@@ -46,32 +42,21 @@
 
 ### 依赖项
 
-- 必选项
+| 平台 | 必选包 | 可选包 |
+| --- | --- | --- |
+| Arch Linux / Manjaro | `neovim`, `git`, `ripgrep`, `fd`, `gcc`, `make`, `curl`, `tar`, `gzip`, `unzip`, `fontconfig`, `npm` | `fzf`, `lazygit`, `tmux`, `python` |
+| Fedora | `neovim`, `git`, `ripgrep`, `fd-find`, `gcc`, `glibc-devel`, `make`, `curl`, `tar`, `gzip`, `unzip`, `fontconfig`, `npm` | `fzf`, `lazygit`, `tmux`, `python3` |
+| Ubuntu | `git`, `gcc`, `make`, `curl`, `tar`, `gzip`, `unzip`, `fontconfig`, `neovim`, `ripgrep`, `fd-find`, `npm` | `fzf`, `lazygit`, `tmux`, `python3` |
+| macOS | `neovim`, `git`, `ripgrep`, `fd`, `gnu-sed`, `gnu-tar`, `node` | `fzf`, `lazygit`, `tmux`, `python` |
 
-    - [neovim](https://github.com/neovim/neovim/blob/master/INSTALL.md#install-from-download). 手动安装步骤:
-        1. 下载 Latest stable release ([macos x64](https://github.com/neovim/neovim/releases/latest/download/nvim-macos-x86_64.tar.gz), [macos arm](https://github.com/neovim/neovim/releases/latest/download/nvim-macos-arm64.tar.gz), [linux](https://github.com/neovim/neovim/releases/latest/download/nvim-linux64.tar.gz))
-        1. 解压, 并修改文件名为nvim
-            ```bash
-            tar -zxvf ./<目标文件> [-C <目标目录>]
-            mv <解压出的文件夹名> nvim
-            ```
-        1. 移动解压的目录到 `/usr/local/`
-            ```bash
-            sudo mv ./nvim /usr/local
-            ```
-        1. 链接可执行文件 nvim 到 `/usr/bin/`
-            ```bash
-            sudo ln -sf /usr/local/bin/nvim /usr/bin/nvim
-            ```
-        1. 重启终端
-    - ripgrep
-    - fd
-    - node
+- 四个平台的可选 Python 依赖均为 **Python 3**. Arch Linux / Manjaro 使用包名 `python`, macOS 的 `python` 是 Homebrew 的 Python 3 公式别名, Fedora 和 Ubuntu 使用包名 `python3`.
+- Ubuntu 会复用符合版本要求的 Neovim (≥ 0.11.3)、ripgrep (≥ 14)、fd (≥ 8.4) 和 Node.js (≥ 22, 且需有 `npm`). APT 没有兼容版本时, 按脚本提示手动安装.
+- Fedora 和 Ubuntu 会检查 `lazygit` 是否已安装或能从已启用的仓库安装. 仓库缺包时, 脚本会提示手动安装, 其他可选包照常处理.
+- 字体独立安装, 详见 [Nerd Fonts 字体](docs/font.md).
+- `eza` 可自行安装, 详见[手动安装 eza](docs/manual.md#手动安装-eza).
 
-- 可选项
-    - eza
-        - Linux下载地址: [https://github.com/eza-community/eza/releases/latest/download/eza_x86_64-unknown-linux-gnu.zip](https://github.com/eza-community/eza/releases/latest/download/eza_x86_64-unknown-linux-gnu.zip)
-        - MacOS 下载: `brew install eza`
+> [!TIP]
+> `make build` 可选择地安装依赖项. 其先显示依赖及用途, 然后分别询问是否安装必选包和整组可选包. Linux 安装需要 root 或 sudo 权限, macOS 使用 Homebrew, 安装必选包前需要 Xcode Command Line Tools.
 
 > [!TIP]
 > **proxy**
@@ -117,33 +102,6 @@ Install the [PithyVimart](https://github.com/qeuroal/Pithyvimart) with [PowerShe
 > **proxy**
 > - POWERSHELL: `$Env:http_proxy="http://127.0.0.1:7890";$Env:https_proxy="http://127.0.0.1:7890";$Env:socket_proxy="http://127.0.0.1:7890";$Env:all_proxy="http://127.0.0.1:7890"`
 > - CMD: `set "http_proxy=http://127.0.0.1:7890" & set "https_proxy=http://127.0.0.1:7890" & set "all_proxy=http://127.0.0.1:7890" & set "socket_proxy=http://127.0.0.1:7890"`
-
-
-# 插件
-
-## 依赖项
-
-> [!TIP]
-> 方便起见, 可以先不安装这些插件的依赖项, 如果有报错再根据错误信息安装相应的依赖项即可 (`<leader>n` 可以用来查看通知历史, 包括错误信息).
-
-### global
-
-#### npm
-
-- archlinux: `sudo pacman -S --noconfirm npm`
-- ubuntu: `sudo apt-get -y install npm`
-- fedora: `sudo dnf install -y npm`
-- macos: `brew install node`
-
-### markdown
-
-#### markdownlint-cli2
-
-- archlinux: `sudo pacman -S --noconfirm markdownlint-cli2`
-- macos:
-    - `brew install markdownlint-cli2`
-    - `npm install -g markdownlint-cli2`
-- ubuntu: `sudo apt install markdownlint`
 
 # 定制配置
 

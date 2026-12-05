@@ -16,8 +16,8 @@ neovim,Vim-based text editor
 node,"Open-source, cross-platform JavaScript runtime"
 nodejs,"Open-source, cross-platform JavaScript runtime"
 npm,JavaScript package manager
-python,The Python programming language
-python3,The Python programming language
+python,The Python 3 programming language
+python3,The Python 3 programming language
 ripgrep,Line-oriented recursive search tool
 tar,Utility for creating and extracting tar archives
 tmux,Terminal multiplexer
