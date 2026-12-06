@@ -22,3 +22,20 @@ Neovim 会重新读取启动配置, 并在当前界面恢复打开的文件, 标
 具体恢复哪些内容由 `sessionoptions` 决定.
 
 详见 `:help :restart` 和 `:help 'sessionoptions'`.
+
+# 在 Snacks 终端里滚动输出
+
+按 `Ctrl-/` 打开 Snacks 终端. 浏览之前的输出时, 先切到 Normal 模式. 有两种方法.
+
+- **Snacks 快捷键**. 快速按两次 `Esc`.
+- **Neovim 内置快捷键**. 先按 `Ctrl + \` (反斜杠), 松开后再按 `Ctrl + n`.
+
+进入 Normal 模式后, 可以用这些键浏览输出.
+
+- `j` / `k` 向下 / 向上移动一行.
+- `Ctrl-u` / `Ctrl-d` 向上 / 向下滚半屏.
+- `gg` / `G` 跳到可见终端历史的顶部 / 最新输出.
+
+按 `i` 回到终端输入模式, 继续输入命令. 切换模式时, 终端里的程序会继续运行.
+
+详见 `:help terminal-input`, `:help CTRL-U` 和 `:help CTRL-D`.
