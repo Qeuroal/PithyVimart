@@ -2,17 +2,26 @@
 
 set -euo pipefail
 
+source "${BASH_SOURCE[0]%/*}/prints.sh"
+
 ZSH_PLUGINS_DIR="$HOME/.zsh/plugins"
-mkdir -p "$ZSH_PLUGINS_DIR"
-
-# zsh-syntax-highlighting
-if [[ -d "$ZSH_PLUGINS_DIR/zsh-syntax-highlighting" ]]; then
-  rm -rf "$ZSH_PLUGINS_DIR/zsh-syntax-highlighting"
+if ! mkdir -p "$ZSH_PLUGINS_DIR"; then
+  clprint "warning" "Failed to create Zsh plugin directory '$ZSH_PLUGINS_DIR'." >&2
+  exit 0
 fi
-git clone https://github.com/zsh-users/zsh-syntax-highlighting.git "$ZSH_PLUGINS_DIR/zsh-syntax-highlighting"
 
-if [[ -d "$ZSH_PLUGINS_DIR/zsh-autosuggestions" ]]; then
-  rm -rf "$ZSH_PLUGINS_DIR/zsh-autosuggestions"
-fi
-git clone https://github.com/zsh-users/zsh-autosuggestions "$ZSH_PLUGINS_DIR/zsh-autosuggestions"
+function sync_plugin() {
+  local name=$1
+  local path="$ZSH_PLUGINS_DIR/$name"
+
+  if [[ -e "$path/.git" ]]; then
+    git -C "$path" pull --ff-only
+  else
+    git clone "https://github.com/zsh-users/$name.git" "$path"
+  fi
+}
+
+for plugin in zsh-syntax-highlighting zsh-autosuggestions; do
+  sync_plugin "$plugin" || clprint "warning" "Failed to sync Zsh plugin '$plugin'." >&2
+done
 

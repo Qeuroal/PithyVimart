@@ -90,3 +90,5 @@ function install_enhancements() {
 }
 
 install_enhancements
+
+bash "${PWD}/scripts/install_plugins.sh"

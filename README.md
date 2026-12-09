@@ -29,7 +29,7 @@
     - 安装 PithyVimart: `make`
     - 配置 dotfiles 并安装依赖: `make build`. 如果需要随项目安装字体, 先运行 `make gsu` 下载字体.
     - 按需安装[命令行增强工具](#命令行增强工具): `make enhance`.
-    - 彻底删除 PithyVimart: `make cleanall` 或 `make ca`
+    - 彻底删除 PithyVimart: `make cleanall` 或 `make call`
 
 # 安装
 
@@ -64,7 +64,9 @@
 
 ### 命令行增强工具
 
-运行 `make enhance` 可以一次确认安装 `yazi`、`dust`、`lazygit`、`eza`、`bat`、`zoxide`、`starship`、`delta` 和 `uv`. 该命令支持 Arch Linux / Manjaro、Fedora、Ubuntu 和 macOS.
+运行 `make enhance` 可以批量确认安装 `yazi`、`dust`、`lazygit`、`eza`、`bat`、`zoxide`、`starship`、`delta` 和 `uv`. 软件包安装支持 Arch Linux / Manjaro、Fedora、Ubuntu 和 macOS.
+
+同一命令也会同步 `~/.zsh/plugins` 下的 Zsh 语法高亮和自动建议插件. 缺失的插件会自动安装, 已有的插件仓库会通过 Git 快进更新.
 
 脚本会跳过已安装的工具, 并提示当前软件源里缺少的包. 如需下载并安装可执行文件, 见[手动安装命令行增强工具](docs/manual.md#手动安装命令行增强工具).
 
