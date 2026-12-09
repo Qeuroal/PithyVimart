@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+# 默认拒绝，参数为提示文字。
+function ask_confirmation() {
+  local prompt_text="${1:-是否继续？}"
+  local choice
+
+  printf '%s [y/N]: ' "$prompt_text" >&2
+  read -r choice || return 1
+  case "$choice" in
+    y|Y|yes|Yes) return 0 ;;
+    *) return 1 ;;
+  esac
+}
