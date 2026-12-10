@@ -71,12 +71,13 @@ function install_enhancement_archive() (
     archive="$local_archive"
     clprint info "Using local archive '$archive'." >&2
   elif (( download_status == 75 )); then
+    local download_hint="Download the latest $tool .tar.gz to '$downloads' manually."
     stage=$(mktemp -d "$downloads/.$tool.wait.XXXXXX") || return 1
     trap 'rm -rf -- "$stage"' EXIT
-    clprint warning "Download the latest $tool .tar.gz to '$downloads' manually." >&2
     if [[ "$(uname -s)" == Linux ]]; then
-      clprint info "Prefer a musl archive for your architecture if available." >&2
+      download_hint+=" Prefer a musl archive for your architecture if available."
     fi
+    clprint warning "$download_hint" >&2
     while :; do
       clprint opt "Install $tool from the downloaded archive? [y]es/[n]o/[c]ancel: " >&2
       IFS= read -r answer || return 2
