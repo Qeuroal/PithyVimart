@@ -42,7 +42,7 @@ function download_enhancement_archive() (
   mkdir -p "$downloads" || return 1
   stage=$(mktemp -d "$downloads/.$tool.XXXXXX") || return 1
   trap 'rm -rf -- "$stage"' EXIT
-  GHDL_NATIVE_ONLY=1 ghdl "$repo" "[.]${extension//./[.]}$" "$stage/$tool.$extension" >&2 || {
+  GHDL_NATIVE_ONLY=1 gdl "$repo" "[.]${extension//./[.]}$" "$stage/$tool.$extension" >&2 || {
     download_status=$?
     if (( download_status == 75 )); then
       clprint info "Latest release: https://github.com/$repo/releases/latest" >&2

@@ -25,9 +25,25 @@ pulleach() {
   done
 }
 
-ghdl() {
+gdl() {
+  local -a api_proxy=(--noproxy api.github.com) asset_proxy=()
+  local OPTIND=1 OPTARG option
+  while getopts ':p' option; do
+    case "$option" in
+      p)
+        api_proxy=(--noproxy '')
+        asset_proxy=(--noproxy '')
+        ;;
+      *)
+        printf 'Error: unknown option -%s\n' "$OPTARG" >&2
+        return 1
+        ;;
+    esac
+  done
+  shift "$((OPTIND - 1))"
+
   if [[ $# -lt 1 || $# -gt 3 ]]; then
-    printf 'Usage: ghdl OWNER/REPO [ASSET_REGEX [OUTPUT]]\n' >&2
+    printf 'Usage: gdl [-p] OWNER/REPO [ASSET_REGEX [OUTPUT]]\n' >&2
     return 1
   fi
 
@@ -55,7 +71,7 @@ ghdl() {
   if [[ -n "$token" ]]; then
     auth_header=(--header @-)
   fi
-  release=$(curl -sSL --write-out "$write_out" \
+  release=$(curl -sSL --write-out "$write_out" "${api_proxy[@]}" \
     "${auth_header[@]}" \
     "https://api.github.com/repos/${repo}/releases/latest" <<< "Authorization: Bearer $token") || return 1
   IFS='|' read -r http_code remaining reset <<< "${release##*$'\n'}"
@@ -117,5 +133,5 @@ ghdl() {
 
   ask_confirmation "Download $filename to $output?" yes || return 1
   printf 'Downloading: %s\n' "$filename"
-  curl -fL --progress-bar -o "$output" -- "$url" || return 1
+  curl -fL --progress-bar "${asset_proxy[@]}" -o "$output" -- "$url" || return 1
 }
