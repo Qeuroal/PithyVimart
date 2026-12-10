@@ -4,11 +4,12 @@ if ! command -v fzf &> /dev/null; then
   return 0
 fi
 
-if [[ -n "$ZSH_VERSION" && -t 0 ]]; then
-  source <(fzf --zsh)
-elif [[ -n "$BASH_VERSION" ]]; then
-  eval "$(fzf --bash)"
+if [[ -n "${ZSH_VERSION:-}" && -t 0 ]]; then
+  _pithy_fzf_init=$(fzf --zsh 2>/dev/null) && eval "$_pithy_fzf_init"
+elif [[ -n "${BASH_VERSION:-}" ]]; then
+  _pithy_fzf_init=$(fzf --bash 2>/dev/null) && eval "$_pithy_fzf_init"
 fi
+unset _pithy_fzf_init
 
 # FZF_DEFAULT_COMMAND
 if command -v fd &> /dev/null; then

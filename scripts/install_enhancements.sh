@@ -78,11 +78,11 @@ function install_enhancement_archive() (
       clprint info "Prefer a musl archive for your architecture if available." >&2
     fi
     while :; do
-      printf 'Download complete? [y]es/[n]o/[c]ancel: ' >&2
+      clprint opt "Install $tool from the downloaded archive? [y]es/[n]o/[c]ancel: " >&2
       IFS= read -r answer || return 2
       case "$answer" in
         c|C) return 2 ;;
-        n|N|no|No|NO) continue ;;
+        n|N|no|No|NO) return 0 ;;
         y|Y|yes|Yes|YES)
           for candidate in "$downloads/$tool"*.tar.gz; do
             if [[ -f "$candidate" && -r "$candidate" &&
