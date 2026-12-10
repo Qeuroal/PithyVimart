@@ -115,7 +115,7 @@ ghdl() {
     '.[] | select(.name == $filename) | .browser_download_url' <<< "$matches") || return 1
   output="${output:-$filename}"
 
-  ask_confirmation "Download $filename to $output?" || return 1
+  ask_confirmation "Download $filename to $output?" yes || return 1
   printf 'Downloading: %s\n' "$filename"
   curl -fL --progress-bar -o "$output" -- "$url" || return 1
 }
