@@ -88,8 +88,7 @@ function install_enhancement_archive() (
     fi
     clprint warning "$download_hint" >&2
     while :; do
-      clprint opt "Install $tool from the downloaded archive? [y]es/[n]o/[c]ancel: " >&2
-      IFS= read -r answer || return 2
+      IFS= read_prompt "Install $tool from the downloaded archive? [y]es/[n]o/[c]ancel: " answer || return 2
       case "$answer" in
         c|C) return 2 ;;
         n|N|no|No|NO) return 0 ;;
@@ -108,8 +107,8 @@ function install_enhancement_archive() (
     rmdir "$stage" || return 1
   fi
   if [[ -z "$archive" ]]; then
-    clprint opt "Enter the $tool archive filename in $downloads or its full path (Enter to skip): " >&2
-    IFS= read -r archive || return 0
+    IFS= read_prompt "Enter the $tool archive filename in $downloads or its full path (Enter to skip): " \
+      archive || return 0
   fi
   case "$archive" in
     ''|-) return 0 ;;
@@ -262,8 +261,7 @@ function install_enhancements() {
     tool="${pending_tools[index]}"
     enhancement_installed "$tool" && continue
     if [[ -z "$prefix" ]]; then
-      clprint opt "Manual installation prefix [$HOME/.local]: " >&2
-      IFS= read -r prefix || return 0
+      IFS= read_prompt "Manual installation prefix [$HOME/.local]: " prefix || return 0
       case "$prefix" in
         '') prefix="$HOME/.local" ;;
         '~') prefix="$HOME" ;;
