@@ -26,14 +26,11 @@ pulleach() {
 }
 
 gdl() {
-  local -a api_proxy=(--noproxy api.github.com) asset_proxy=()
+  local -a api_proxy=(--noproxy api.github.com)
   local OPTIND=1 OPTARG option
   while getopts ':p' option; do
     case "$option" in
-      p)
-        api_proxy=(--noproxy '')
-        asset_proxy=(--noproxy '')
-        ;;
+      p) api_proxy=() ;;
       *)
         printf 'Error: unknown option -%s\n' "$OPTARG" >&2
         return 1
@@ -71,6 +68,7 @@ gdl() {
   if [[ -n "$token" ]]; then
     auth_header=(--header @-)
   fi
+  printf 'GitHub API curl: %s\n' "${api_proxy[*]:-(using current proxy settings)}" >&2
   release=$(curl -sSL --write-out "$write_out" "${api_proxy[@]}" \
     "${auth_header[@]}" \
     "https://api.github.com/repos/${repo}/releases/latest" <<< "Authorization: Bearer $token") || return 1
@@ -133,5 +131,5 @@ gdl() {
 
   ask_confirmation "Download $filename to $output?" yes || return 1
   printf 'Downloading: %s\n' "$filename"
-  curl -fL --progress-bar "${asset_proxy[@]}" -o "$output" -- "$url" || return 1
+  curl -fL --progress-bar -o "$output" -- "$url" || return 1
 }
