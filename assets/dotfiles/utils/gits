@@ -24,3 +24,70 @@ pulleach() {
     git -C "$repo" pull --ff-only || return 1
   done
 }
+
+ghdl() {
+  if [[ $# -lt 1 || $# -gt 3 ]]; then
+    printf 'Usage: ghdl OWNER/REPO [ASSET_REGEX [OUTPUT]]\n' >&2
+    return 1
+  fi
+
+  local repo="$1"
+  local pattern="${2:-}"
+  local output="${3:-}"
+  local dependency release matches names filename url message
+  local http_code remaining reset now seconds
+  local write_out=$'\n%{http_code}'
+  local token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
+  local -a auth_header=()
+
+  for dependency in curl jq fzf ask_confirmation; do
+    if ! command -v "$dependency" >/dev/null 2>&1; then
+      printf 'Error: %s is required\n' "$dependency" >&2
+      return 1
+    fi
+  done
+
+  if curl --version | awk 'NR == 1 { split($2, v, ".") } END { exit !(v[1] > 7 || (v[1] == 7 && v[2] >= 84)) }'; then
+    write_out+='|%header{x-ratelimit-remaining}|%header{x-ratelimit-reset}'
+  fi
+
+  if [[ -n "$token" ]]; then
+    auth_header=(--header @-)
+  fi
+  release=$(curl -sSL --write-out "$write_out" \
+    "${auth_header[@]}" \
+    "https://api.github.com/repos/${repo}/releases/latest" <<< "Authorization: Bearer $token") || return 1
+  IFS='|' read -r http_code remaining reset <<< "${release##*$'\n'}"
+  release="${release%$'\n'*}"
+  if [[ "$http_code" != 2[0-9][0-9] ]]; then
+    if [[ "$remaining" == 0 && "$reset" =~ ^[0-9]+$ ]] && now=$(date +%s); then
+      seconds=$((reset - now))
+      if (( seconds > 0 )); then
+        clprint warning "GitHub API rate limit reached. Resets in $((seconds / 60)) min $((seconds % 60)) sec." >&2
+      else
+        clprint warning "GitHub API rate limit reached. The reset time has passed. Try again." >&2
+      fi
+      return 1
+    fi
+    message=$(jq -r '.message // empty' <<< "$release" 2>/dev/null)
+    printf 'GitHub API: %s\n' "${message:-HTTP $http_code}" >&2
+    return 1
+  fi
+  matches=$(jq -c --arg pattern "$pattern" \
+    '[.assets[] | select(.name | test($pattern))]' <<< "$release") || return 1
+  names=$(jq -r '.[].name' <<< "$matches") || return 1
+
+  if [[ -z "$names" ]]; then
+    printf 'Error: no matching release assets\n' >&2
+    return 1
+  fi
+
+  filename=$(fzf --no-multi --prompt='Release asset> ' <<< "$names") || return 1
+  url=$(jq -er --arg filename "$filename" \
+    '.[] | select(.name == $filename) | .browser_download_url' <<< "$matches") || return 1
+  output="${output:-$filename}"
+
+  ask_confirmation "Download $filename to $output?" || return 1
+  printf 'Downloading: %s\n' "$filename"
+  curl -fL --progress-bar -o "$output" -- "$url"
+}
