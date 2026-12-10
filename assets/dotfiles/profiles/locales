@@ -1,0 +1,6 @@
+unset LC_ALL
+export LANG=en_US.UTF-8
+export LC_MESSAGES=en_US.UTF-8
+export LANGUAGE=en_US:en
+export LC_COLLATE=C.UTF-8
+export LC_CTYPE=C.UTF-8

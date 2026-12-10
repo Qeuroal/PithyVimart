@@ -150,6 +150,18 @@
         sudo apt install neovim
         ```
 
+## Zsh 提示符被输入覆盖
+
+如果输入的命令盖住了 Starship 提示符里的用户名或图标，先运行 `locale charmap`。若输出 `ANSI_X3.4-1968`，当前会话使用的是 ASCII，Zsh 可能算错提示符中 Unicode 字符占用的列数。
+
+在当前会话里设置：
+
+```zsh
+export LC_CTYPE=C.UTF-8
+```
+
+再次运行 `locale charmap`，预期输出 `UTF-8`。如果提示符恢复正常，把上面这行加入 `~/.zshenv`，让新开的 Zsh 会话也生效。若已设置 `LC_ALL`，它会优先于 `LC_CTYPE`。
+
 # macOS
 
 - macOS 上的 Option(Alt)快捷键不生效
