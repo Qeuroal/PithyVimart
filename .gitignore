@@ -17,3 +17,4 @@ nvim/pithyvim.json
 nvim/lazy-lock.json
 .aider*
 nvim/lua/config/env.lua
+SG_*

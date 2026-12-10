@@ -2,6 +2,7 @@
 
 source "${PWD}/scripts/prints.sh"
 source "${PWD}/scripts/shared_function.sh"
+source "${PWD}/assets/dotfiles/utils/gits"
 
 function package_available() {
   local manager=$1 package=$2 policy
@@ -17,10 +18,136 @@ function package_available() {
   esac
 }
 
+function enhancement_installed() {
+  local tool=$1
+  command -v "$tool" >/dev/null 2>&1 || [[ -x "$HOME/.local/bin/$tool" ]] ||
+    { [[ "$tool" == bat ]] && command -v batcat >/dev/null 2>&1; }
+}
+
+function download_enhancement_archive() (
+  local tool=$1 downloads=$2 repo stage download_status
+  local output="$downloads/$tool.tar.gz"
+  case "$tool" in
+    dust) repo=bootandy/dust ;;
+    lazygit) repo=jesseduffield/lazygit ;;
+    eza) repo=eza-community/eza ;;
+    bat) repo=sharkdp/bat ;;
+    zoxide) repo=ajeetdsouza/zoxide ;;
+    starship) repo=starship/starship ;;
+    delta) repo=dandavison/delta ;;
+    uv) repo=astral-sh/uv ;;
+    *) return 1 ;;
+  esac
+  mkdir -p "$downloads" || return 1
+  stage=$(mktemp -d "$downloads/.$tool.XXXXXX") || return 1
+  trap 'rm -rf -- "$stage"' EXIT
+  GHDL_NATIVE_ONLY=1 ghdl "$repo" '\.tar\.gz$' "$stage/$tool.tar.gz" >&2 || {
+    download_status=$?
+    if (( download_status == 75 )); then
+      clprint info "Latest release: https://github.com/$repo/releases/latest" >&2
+    fi
+    return "$download_status"
+  }
+  if [[ -e "$output" || -L "$output" ]]; then
+    output="$downloads/$tool-${stage##*.}.tar.gz"
+  fi
+  ln "$stage/$tool.tar.gz" "$output" || return 1
+  clprint info "Downloaded '$output'." >&2
+  printf '%s\n' "$output"
+)
+
+function install_enhancement_archive() (
+  local tool=$1 prefix=$2 local_archive=$3
+  local destination="$prefix/$tool"
+  local link="$prefix/bin/$tool"
+  local downloads="$HOME/Downloads"
+  local archive stage payload executable answer candidate
+  local download_status=0
+  local -a entries
+
+  shopt -s nullglob
+  archive=$(download_enhancement_archive "$tool" "$downloads") || download_status=$?
+  if (( download_status != 0 )) && [[ -n "$local_archive" && -f "$local_archive" && -r "$local_archive" ]]; then
+    archive="$local_archive"
+    clprint info "Using local archive '$archive'." >&2
+  elif (( download_status == 75 )); then
+    stage=$(mktemp -d "$downloads/.$tool.wait.XXXXXX") || return 1
+    trap 'rm -rf -- "$stage"' EXIT
+    clprint warning "Download the latest $tool .tar.gz to '$downloads' manually." >&2
+    if [[ "$(uname -s)" == Linux ]]; then
+      clprint info "Prefer a musl archive for your architecture if available." >&2
+    fi
+    while :; do
+      printf 'Download complete? [y]es/[n]o/[c]ancel: ' >&2
+      IFS= read -r answer || return 2
+      case "$answer" in
+        c|C) return 2 ;;
+        n|N|no|No|NO) continue ;;
+        y|Y|yes|Yes|YES)
+          for candidate in "$downloads/$tool"*.tar.gz; do
+            if [[ -f "$candidate" && -r "$candidate" &&
+              "$candidate" -nt "$stage" && "$candidate" -nt "$archive" ]]; then
+              archive="$candidate"
+            fi
+          done
+          [[ -n "$archive" ]] && break
+          clprint warning "No new $tool .tar.gz found in '$downloads' yet." >&2
+          ;;
+      esac
+    done
+    rmdir "$stage" || return 1
+  fi
+  if [[ -z "$archive" ]]; then
+    printf 'Enter the %s .tar.gz filename in %s or its full path (Enter to skip): ' "$tool" "$downloads" >&2
+    IFS= read -r archive || return 0
+  fi
+  case "$archive" in
+    ''|-) return 0 ;;
+    '~/'*) archive="$HOME/${archive:2}" ;;
+    /*) ;;
+    *) archive="$downloads/$archive" ;;
+  esac
+  if [[ "$archive" != *.tar.gz || ! -f "$archive" || ! -r "$archive" ]]; then
+    clprint error "Cannot read a .tar.gz archive at '$archive'." >&2
+    return 1
+  fi
+  if [[ -e "$destination" || -L "$destination" || -e "$link" || -L "$link" ]]; then
+    clprint error "Cannot install $tool because '$destination' or '$link' already exists." >&2
+    return 1
+  fi
+
+  mkdir -p "$prefix/bin" || return 1
+  stage=$(mktemp -d "$prefix/.$tool.XXXXXX") || return 1
+  trap 'rm -rf -- "$stage"' EXIT
+  payload="$stage/extracted"
+  mkdir "$payload" && tar -xzf "$archive" -C "$payload" || return 1
+
+  shopt -s dotglob
+  entries=("$payload"/*)
+  if [[ ${#entries[@]} == 1 && -d "${entries[0]}" && ! -L "${entries[0]}" ]]; then
+    payload="${entries[0]}"
+  fi
+  executable=$(find "$payload" -type f -name "$tool" -print) || return 1
+  if [[ -z "$executable" || "$executable" == *$'\n'* || ! -x "$executable" ]]; then
+    clprint error "Expected one executable named '$tool' in '$archive'." >&2
+    return 1
+  fi
+
+  mkdir "$destination" || return 1
+  if ! mv "$payload"/* "$destination/" || ! ln -s "../$tool/${executable#"$payload"/}" "$link"; then
+    mv "$destination" "$stage/rollback" || clprint error "Could not roll back '$destination'." >&2
+    return 1
+  fi
+  clprint info "Installed $tool at '$destination' and linked '$link'."
+)
+
 function install_enhancements() {
-  local platform manager tool package
+  local platform manager tool package prefix archive_status index archive candidate
+  local installed_manually=false cancelled=false use_local_archives=false
   local tools=(yazi dust lazygit eza bat zoxide starship delta uv)
-  local requested_packages=() available_packages=()
+  local requested_tools=() requested_packages=() available_packages=()
+  local installed_tools=() failed_tools=()
+  local pending_tools=() local_archives=() archived_tools=() download_archives=()
 
   platform=$(uname -s)
   if [[ "$platform" == Linux ]]; then
@@ -31,19 +158,10 @@ function install_enhancements() {
     ArchLinux|ManjaroLinux) manager=pacman ;;
     fedora) manager=dnf ;;
     Ubuntu) manager=apt-get ;;
-    *)
-      clprint "error" "Enhancement package installation is not supported on $platform."
-      return
-      ;;
   esac
 
-  if ! command -v "$manager" >/dev/null 2>&1; then
-    clprint "error" "Package manager '$manager' was not found."
-    return
-  fi
-
   for tool in "${tools[@]}"; do
-    if command -v "$tool" >/dev/null 2>&1 || { [[ "$tool" == bat ]] && command -v batcat >/dev/null 2>&1; }; then
+    if enhancement_installed "$tool"; then
       continue
     fi
     package=$tool
@@ -51,6 +169,7 @@ function install_enhancements() {
       dust:apt-get|dust:dnf) package=du-dust ;;
       delta:*) package=git-delta ;;
     esac
+    requested_tools+=("$tool")
     requested_packages+=("$package")
   done
 
@@ -62,33 +181,115 @@ function install_enhancements() {
   printf 'Enhancement packages\n'
   print_package_info "${requested_packages[@]}"
   printf '\n'
-  ask_confirmation "Install the available enhancement packages?" || return 0
+  ask_confirmation "Install the missing enhancement tools?" || return 0
 
-  if [[ "$manager" != brew && "$(has_sudo)" == 0 ]]; then
-    clprint "error" "Package installation requires root or sudo access."
-    return
-  fi
-  if [[ "$manager" == apt-get ]]; then
-    asroot apt-get update || clprint "warning" "APT package list update failed. Using cached package information."
+  if [[ -z "$manager" ]] || ! command -v "$manager" >/dev/null 2>&1; then
+    clprint warning "No supported package manager is available on $platform."
+  elif [[ "$manager" != brew && "$(has_sudo)" == 0 ]]; then
+    clprint warning "Automatic package installation requires root or sudo access."
+  else
+    if [[ "$manager" == apt-get ]]; then
+      asroot apt-get update || clprint warning "APT package list update failed. Using cached package information."
+    fi
+
+    for package in "${requested_packages[@]}"; do
+      if package_available "$manager" "$package"; then
+        available_packages+=("$package")
+      else
+        clprint warning "'$package' is unavailable in the enabled repositories."
+      fi
+    done
+
+    if (( ${#available_packages[@]} > 0 )); then
+      case "$manager" in
+        brew) brew install "${available_packages[@]}" ;;
+        pacman) asroot pacman -S --needed --noconfirm "${available_packages[@]}" ;;
+        dnf) asroot dnf install -y "${available_packages[@]}" ;;
+        apt-get) asroot apt-get install -y "${available_packages[@]}" ;;
+      esac || clprint warning "Automatic enhancement package installation failed."
+    fi
   fi
 
-  for package in "${requested_packages[@]}"; do
-    if package_available "$manager" "$package"; then
-      available_packages+=("$package")
+  for tool in "${requested_tools[@]}"; do
+    if enhancement_installed "$tool"; then
+      installed_tools+=("$tool")
     else
-      clprint "warning" "'$package' is unavailable in the enabled repositories. Skipping."
+      pending_tools+=("$tool")
     fi
   done
 
-  (( ${#available_packages[@]} > 0 )) || return 0
-  case "$manager" in
-    brew) brew install "${available_packages[@]}" ;;
-    pacman) asroot pacman -S --needed --noconfirm "${available_packages[@]}" ;;
-    dnf) asroot dnf install -y "${available_packages[@]}" ;;
-    apt-get) asroot apt-get install -y "${available_packages[@]}" ;;
-  esac || clprint "error" "Enhancement package installation failed."
+  shopt -s nullglob
+  download_archives=("$HOME/Downloads/"*.tar.gz)
+  for tool in "${pending_tools[@]}"; do
+    archive=
+    for candidate in "${download_archives[@]}"; do
+      if [[ "${candidate##*/}" == "$tool"* && -f "$candidate" && -r "$candidate" && "$candidate" -nt "$archive" ]]; then
+        archive="$candidate"
+      fi
+    done
+    local_archives+=("$archive")
+    [[ -n "$archive" ]] && archived_tools+=("$tool: $archive")
+  done
+  if (( ${#archived_tools[@]} > 0 )); then
+    printf 'Local archives (version not verified)\n' >&2
+    printf '  %s\n' "${archived_tools[@]}" >&2
+    if ask_confirmation "Use these archives only if the latest release download is unavailable?"; then
+      use_local_archives=true
+    fi
+  fi
+
+  for index in "${!pending_tools[@]}"; do
+    tool="${pending_tools[index]}"
+    enhancement_installed "$tool" && continue
+    if [[ -z "$prefix" ]]; then
+      printf 'Manual installation prefix [%s]: ' "$HOME/.local" >&2
+      IFS= read -r prefix || return 0
+      case "$prefix" in
+        '') prefix="$HOME/.local" ;;
+        '~') prefix="$HOME" ;;
+        '~/'*) prefix="$HOME/${prefix:2}" ;;
+        /*) ;;
+        *) prefix="$PWD/$prefix" ;;
+      esac
+    fi
+    [[ -x "$prefix/bin/$tool" ]] && continue
+    archive=
+    if [[ "$use_local_archives" == true ]]; then
+      archive="${local_archives[index]}"
+    fi
+    if install_enhancement_archive "$tool" "$prefix" "$archive"; then
+      if [[ -x "$prefix/bin/$tool" ]]; then
+        installed_tools+=("$tool")
+        installed_manually=true
+      fi
+    else
+      archive_status=$?
+      if (( archive_status == 2 )); then
+        cancelled=true
+        break
+      fi
+      failed_tools+=("$tool")
+      clprint error "Manual installation of $tool failed." >&2
+    fi
+  done
+
+  if [[ "$installed_manually" == true && ":${PATH:-}:" != *":$prefix/bin:"* ]]; then
+    clprint info "To use the installed tools, run the following command. Add it to ~/.bashrc or ~/.zshrc to keep it."
+    printf '  export PATH=%q:"$PATH"\n' "$prefix/bin"
+  fi
+
+  if (( ${#failed_tools[@]} > 0 )); then
+    clprint error "Enhancement tools that failed to install: ${failed_tools[*]}" >&2
+  fi
+  if [[ "$cancelled" == true ]]; then
+    clprint warning "Installation cancelled. Installed this run: ${installed_tools[*]:-none}." >&2
+    return 2
+  fi
+  (( ${#failed_tools[@]} == 0 ))
 }
 
-install_enhancements
-
-bash "${PWD}/scripts/install_plugins.sh"
+result=0
+install_enhancements || result=$?
+(( result != 2 )) || exit "$result"
+bash "${PWD}/scripts/install_plugins.sh" || result=$?
+exit "$result"
