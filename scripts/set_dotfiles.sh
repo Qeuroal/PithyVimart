@@ -133,6 +133,10 @@ function configure_shell_config() {
     return
   fi
 
+  if [[ "$destFile" == .zshrc && ! -e "$destfilepath" && ! -L "$destfilepath" ]]; then
+    touch "$destfilepath" || return 1
+  fi
+
   if [[ -f "${destfilepath}" ]]; then
     if [[ `cat ${destfilepath} | grep -c '# import shell_config'` = 0 ]]; then
       echo "" | tee -a ${destfilepath} > /dev/null
