@@ -4,7 +4,7 @@ source ${PWD}/scripts/prints.sh
 
 # {{{> install softwares
 function install_dependency_on_mac() {
-  local required_packages=(neovim git ripgrep fd jq gnu-sed gnu-tar node)
+  local required_packages=(neovim git ripgrep fd jq gnu-sed gnu-tar zip node)
   local optional_packages=(fzf lazygit tmux python)
   printf 'Required packages\n'
   print_package_info "${required_packages[@]}"

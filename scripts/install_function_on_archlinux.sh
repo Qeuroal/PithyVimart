@@ -6,7 +6,7 @@ function install_software_on_archlinux() {
     return
   fi
 
-  local required_packages=(neovim git ripgrep fd gcc make curl jq tar gzip unzip fontconfig npm)
+  local required_packages=(neovim git ripgrep fd gcc make curl jq tar gzip zip unzip fontconfig npm)
   local optional_packages=(fzf lazygit tmux python)
   printf 'Required packages\n'
   print_package_info "${required_packages[@]}"

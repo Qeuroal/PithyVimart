@@ -9,7 +9,7 @@ function install_dependency_on_ubuntu() {
     return
   fi
 
-  local required_packages=(git gcc make curl jq tar gzip unzip fontconfig neovim ripgrep fd-find npm)
+  local required_packages=(git gcc make curl jq tar gzip zip unzip fontconfig neovim ripgrep fd-find npm)
   local packages=() optional_packages=(fzf tmux python3)
   local install_required=0 install_optional=0
   printf 'Required packages\n'

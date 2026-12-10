@@ -25,9 +25,10 @@ function enhancement_installed() {
 }
 
 function download_enhancement_archive() (
-  local tool=$1 downloads=$2 repo stage download_status
-  local output="$downloads/$tool.tar.gz"
+  local tool=$1 downloads=$2 extension=$3 replace_archive=$4 repo stage download_status
+  local output="$downloads/$tool.$extension"
   case "$tool" in
+    yazi) repo=sxyazi/yazi ;;
     dust) repo=bootandy/dust ;;
     lazygit) repo=jesseduffield/lazygit ;;
     eza) repo=eza-community/eza ;;
@@ -41,37 +42,45 @@ function download_enhancement_archive() (
   mkdir -p "$downloads" || return 1
   stage=$(mktemp -d "$downloads/.$tool.XXXXXX") || return 1
   trap 'rm -rf -- "$stage"' EXIT
-  GHDL_NATIVE_ONLY=1 ghdl "$repo" '\.tar\.gz$' "$stage/$tool.tar.gz" >&2 || {
+  GHDL_NATIVE_ONLY=1 ghdl "$repo" "[.]${extension//./[.]}$" "$stage/$tool.$extension" >&2 || {
     download_status=$?
     if (( download_status == 75 )); then
       clprint info "Latest release: https://github.com/$repo/releases/latest" >&2
     fi
     return "$download_status"
   }
-  if [[ -e "$output" || -L "$output" ]]; then
-    output="$downloads/$tool-${stage##*.}.tar.gz"
+  if [[ "$replace_archive" == *."$extension" && -f "$replace_archive" && ! -L "$replace_archive" ]]; then
+    output="$replace_archive"
+    mv -f -- "$stage/$tool.$extension" "$output" || return 1
+  else
+    if [[ -e "$output" || -L "$output" ]]; then
+      output="$downloads/$tool-${stage##*.}.$extension"
+    fi
+    ln "$stage/$tool.$extension" "$output" || return 1
   fi
-  ln "$stage/$tool.tar.gz" "$output" || return 1
   clprint info "Downloaded '$output'." >&2
   printf '%s\n' "$output"
 )
 
 function install_enhancement_archive() (
-  local tool=$1 prefix=$2 local_archive=$3
+  local tool=$1 prefix=$2 local_archive=$3 redownload=$4
   local destination="$prefix/$tool"
   local link="$prefix/bin/$tool"
   local downloads="$HOME/Downloads"
   local archive stage payload executable answer candidate
-  local download_status=0
+  local download_status=0 extension=tar.gz
   local -a entries
 
   shopt -s nullglob
-  archive=$(download_enhancement_archive "$tool" "$downloads") || download_status=$?
-  if (( download_status != 0 )) && [[ -n "$local_archive" && -f "$local_archive" && -r "$local_archive" ]]; then
+  [[ "$tool" == yazi || "$local_archive" == *.zip ]] && extension=zip
+  if [[ "$redownload" == false && -n "$local_archive" && -f "$local_archive" && -r "$local_archive" ]]; then
     archive="$local_archive"
     clprint info "Using local archive '$archive'." >&2
-  elif (( download_status == 75 )); then
-    local download_hint="Download the latest $tool .tar.gz to '$downloads' manually."
+  else
+    archive=$(download_enhancement_archive "$tool" "$downloads" "$extension" "$local_archive") || download_status=$?
+  fi
+  if (( download_status == 75 )); then
+    local download_hint="Download the latest $tool .$extension to '$downloads' manually."
     stage=$(mktemp -d "$downloads/.$tool.wait.XXXXXX") || return 1
     trap 'rm -rf -- "$stage"' EXIT
     if [[ "$(uname -s)" == Linux ]]; then
@@ -85,21 +94,21 @@ function install_enhancement_archive() (
         c|C) return 2 ;;
         n|N|no|No|NO) return 0 ;;
         y|Y|yes|Yes|YES)
-          for candidate in "$downloads/$tool"*.tar.gz; do
+          for candidate in "$downloads/$tool"*.{tar.gz,zip}; do
             if [[ -f "$candidate" && -r "$candidate" &&
               "$candidate" -nt "$stage" && "$candidate" -nt "$archive" ]]; then
               archive="$candidate"
             fi
           done
           [[ -n "$archive" ]] && break
-          clprint warning "No new $tool .tar.gz found in '$downloads' yet." >&2
+          clprint warning "No new $tool archive found in '$downloads' yet." >&2
           ;;
       esac
     done
     rmdir "$stage" || return 1
   fi
   if [[ -z "$archive" ]]; then
-    printf 'Enter the %s .tar.gz filename in %s or its full path (Enter to skip): ' "$tool" "$downloads" >&2
+    printf 'Enter the %s archive filename in %s or its full path (Enter to skip): ' "$tool" "$downloads" >&2
     IFS= read -r archive || return 0
   fi
   case "$archive" in
@@ -108,8 +117,8 @@ function install_enhancement_archive() (
     /*) ;;
     *) archive="$downloads/$archive" ;;
   esac
-  if [[ "$archive" != *.tar.gz || ! -f "$archive" || ! -r "$archive" ]]; then
-    clprint error "Cannot read a .tar.gz archive at '$archive'." >&2
+  if [[ ! -f "$archive" || ! -r "$archive" || ( "$archive" != *.tar.gz && "$archive" != *.zip ) ]]; then
+    clprint error "Cannot read a .tar.gz or .zip archive at '$archive'." >&2
     return 1
   fi
   if [[ -e "$destination" || -L "$destination" || -e "$link" || -L "$link" ]]; then
@@ -121,7 +130,17 @@ function install_enhancement_archive() (
   stage=$(mktemp -d "$prefix/.$tool.XXXXXX") || return 1
   trap 'rm -rf -- "$stage"' EXIT
   payload="$stage/extracted"
-  mkdir "$payload" && tar -xzf "$archive" -C "$payload" || return 1
+  mkdir "$payload" || return 1
+  case "$archive" in
+    *.zip)
+      if ! command -v unzip >/dev/null 2>&1; then
+        clprint error "Install unzip to extract '$archive'." >&2
+        return 1
+      fi
+      unzip -q "$archive" -d "$payload" || return 1
+      ;;
+    *.tar.gz) tar -xzf "$archive" -C "$payload" || return 1 ;;
+  esac
 
   shopt -s dotglob
   entries=("$payload"/*)
@@ -144,7 +163,7 @@ function install_enhancement_archive() (
 
 function install_enhancements() {
   local platform manager tool package prefix archive_status index archive candidate
-  local installed_manually=false cancelled=false use_local_archives=false
+  local installed_manually=false cancelled=false redownload=false
   local tools=(yazi dust lazygit eza bat zoxide starship delta uv)
   local requested_tools=() requested_packages=() available_packages=()
   local installed_tools=() failed_tools=()
@@ -220,7 +239,7 @@ function install_enhancements() {
   done
 
   shopt -s nullglob
-  download_archives=("$HOME/Downloads/"*.tar.gz)
+  download_archives=("$HOME/Downloads/"*.{tar.gz,zip})
   for tool in "${pending_tools[@]}"; do
     archive=
     for candidate in "${download_archives[@]}"; do
@@ -234,8 +253,8 @@ function install_enhancements() {
   if (( ${#archived_tools[@]} > 0 )); then
     printf 'Local archives (version not verified)\n' >&2
     printf '  %s\n' "${archived_tools[@]}" >&2
-    if ask_confirmation "Use these archives only if the latest release download is unavailable?"; then
-      use_local_archives=true
+    if ask_confirmation "Download fresh copies and replace these archives?"; then
+      redownload=true
     fi
   fi
 
@@ -254,11 +273,7 @@ function install_enhancements() {
       esac
     fi
     [[ -x "$prefix/bin/$tool" ]] && continue
-    archive=
-    if [[ "$use_local_archives" == true ]]; then
-      archive="${local_archives[index]}"
-    fi
-    if install_enhancement_archive "$tool" "$prefix" "$archive"; then
+    if install_enhancement_archive "$tool" "$prefix" "${local_archives[index]}" "$redownload"; then
       if [[ -x "$prefix/bin/$tool" ]]; then
         installed_tools+=("$tool")
         installed_manually=true

@@ -31,4 +31,5 @@ tmux,Terminal multiplexer
 unzip,Utility for extracting and viewing ZIP archives
 uv,Python package and project manager written in Rust
 yazi,Terminal file manager written in Rust
+zip,Utility for creating ZIP archives
 zoxide,Smarter cd command
