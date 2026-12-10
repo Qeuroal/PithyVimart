@@ -24,6 +24,38 @@ function enhancement_installed() {
     { [[ "$tool" == bat ]] && command -v batcat >/dev/null 2>&1; }
 }
 
+function pdf_viewer_installed() {
+  local viewer=$1 executable version
+  if [[ "$viewer" == zathura ]]; then
+    executable=$(command -v zathura) || executable="$HOME/.local/bin/zathura"
+    version=$("$executable" --version 2>/dev/null) || return 1
+    [[ "$version" =~ (^|[[:space:]])pdf-(poppler|mupdf)([[:space:]]|$) ]]
+  else
+    [[ -d /Applications/Skim.app || -d "$HOME/Applications/Skim.app" ]] || brew list --cask skim >/dev/null 2>&1
+  fi
+}
+
+function install_enhancement_packages() {
+  local manager=$1
+  shift
+  case "$manager" in
+    brew) brew install "$@" ;;
+    pacman) asroot pacman -S --needed --noconfirm "$@" ;;
+    dnf) asroot dnf install -y "$@" ;;
+    apt-get) asroot apt-get install -y "$@" ;;
+  esac
+}
+
+function install_pdf_viewer() {
+  local manager=$1
+  shift
+  if [[ "$manager" == brew ]]; then
+    brew install --cask "$@"
+  else
+    install_enhancement_packages "$manager" "$@"
+  fi
+}
+
 function download_enhancement_archive() (
   local tool=$1 downloads=$2 extension=$3 replace_archive=$4 repo stage download_status
   local output="$downloads/$tool.$extension"
@@ -161,22 +193,33 @@ function install_enhancement_archive() (
 )
 
 function install_enhancements() {
-  local platform manager tool package prefix archive_status index archive candidate
+  local platform manager tool package prefix archive_status index archive candidate pdf_viewer
   local installed_manually=false cancelled=false redownload=false
   local tools=(yazi dust lazygit eza bat zoxide starship delta uv)
   local requested_tools=() requested_packages=() available_packages=()
+  local pdf_packages=()
   local installed_tools=() failed_tools=()
   local pending_tools=() local_archives=() archived_tools=() download_archives=()
 
   platform=$(uname -s)
   if [[ "$platform" == Linux ]]; then
+    pdf_viewer=zathura
     platform=$(get_linux_distro)
+  elif [[ "$platform" == Darwin ]]; then
+    pdf_viewer=skim
   fi
   case "$platform" in
     Darwin) manager=brew ;;
     ArchLinux|ManjaroLinux) manager=pacman ;;
     fedora) manager=dnf ;;
     Ubuntu) manager=apt-get ;;
+  esac
+  if [[ -n "$pdf_viewer" ]] && pdf_viewer_installed "$pdf_viewer"; then
+    pdf_viewer=
+  fi
+  case "$pdf_viewer" in
+    zathura) pdf_packages=(zathura zathura-pdf-poppler) ;;
+    skim) pdf_packages=(skim) ;;
   esac
 
   for tool in "${tools[@]}"; do
@@ -192,13 +235,13 @@ function install_enhancements() {
     requested_packages+=("$package")
   done
 
-  if (( ${#requested_packages[@]} == 0 )); then
+  if (( ${#requested_packages[@]} == 0 && ${#pdf_packages[@]} == 0 )); then
     clprint "info" "All enhancement tools are already installed."
     return
   fi
 
   printf 'Enhancement packages\n'
-  print_package_info "${requested_packages[@]}"
+  print_package_info "${requested_packages[@]}" "${pdf_packages[@]}"
   printf '\n'
   ask_confirmation "Install the missing enhancement tools?" || return 0
 
@@ -220,15 +263,21 @@ function install_enhancements() {
     done
 
     if (( ${#available_packages[@]} > 0 )); then
-      case "$manager" in
-        brew) brew install "${available_packages[@]}" ;;
-        pacman) asroot pacman -S --needed --noconfirm "${available_packages[@]}" ;;
-        dnf) asroot dnf install -y "${available_packages[@]}" ;;
-        apt-get) asroot apt-get install -y "${available_packages[@]}" ;;
-      esac || clprint warning "Automatic enhancement package installation failed."
+      install_enhancement_packages "$manager" "${available_packages[@]}" ||
+        clprint warning "Automatic enhancement package installation failed."
+    fi
+    if [[ -n "$pdf_viewer" ]]; then
+      install_pdf_viewer "$manager" "${pdf_packages[@]}" || clprint warning "Installation of $pdf_viewer failed."
     fi
   fi
 
+  if [[ -n "$pdf_viewer" ]]; then
+    if pdf_viewer_installed "$pdf_viewer"; then
+      installed_tools+=("$pdf_viewer")
+    else
+      failed_tools+=("$pdf_viewer")
+    fi
+  fi
   for tool in "${requested_tools[@]}"; do
     if enhancement_installed "$tool"; then
       installed_tools+=("$tool")

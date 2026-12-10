@@ -25,11 +25,14 @@ npm,JavaScript package manager
 python,The Python 3 programming language
 python3,The Python 3 programming language
 ripgrep,Line-oriented recursive search tool
+skim,PDF reader and note-taking application for macOS
 starship,Minimal and customizable prompt for any shell
 tar,Utility for creating and extracting tar archives
 tmux,Terminal multiplexer
 unzip,Utility for extracting and viewing ZIP archives
 uv,Python package and project manager written in Rust
 yazi,Terminal file manager written in Rust
+zathura,Minimalist document viewer for Linux
+zathura-pdf-poppler,Poppler PDF backend for Zathura
 zip,Utility for creating ZIP archives
 zoxide,Smarter cd command
