@@ -108,7 +108,7 @@ function install_enhancement_archive() (
     rmdir "$stage" || return 1
   fi
   if [[ -z "$archive" ]]; then
-    printf 'Enter the %s archive filename in %s or its full path (Enter to skip): ' "$tool" "$downloads" >&2
+    clprint opt "Enter the $tool archive filename in $downloads or its full path (Enter to skip): " >&2
     IFS= read -r archive || return 0
   fi
   case "$archive" in
@@ -262,7 +262,7 @@ function install_enhancements() {
     tool="${pending_tools[index]}"
     enhancement_installed "$tool" && continue
     if [[ -z "$prefix" ]]; then
-      printf 'Manual installation prefix [%s]: ' "$HOME/.local" >&2
+      clprint opt "Manual installation prefix [$HOME/.local]: " >&2
       IFS= read -r prefix || return 0
       case "$prefix" in
         '') prefix="$HOME/.local" ;;

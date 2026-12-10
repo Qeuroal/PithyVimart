@@ -110,7 +110,7 @@ clprint() {
   color="$(_cl_color "$mode")"
   msg="${color}==> $*${C_RESET}"
   if [[ "$mode" == "opt" ]]; then
-    printf "%b" "$msg"
+    printf "%s" "$msg"
   else
     printf "%b\n" "$msg"
   fi

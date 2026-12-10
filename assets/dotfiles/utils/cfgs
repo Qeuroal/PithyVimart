@@ -59,8 +59,7 @@ function sshcfgip() {
   fi
 
   if [[ -z "$target_hostname" ]]; then
-    printf 'New IP or hostname for %s (current: %s): ' \
-      "$selected_host" "$current_hostname" >/dev/tty
+    clprint opt "New IP or hostname for $selected_host (current: $current_hostname): " >/dev/tty
     IFS= read -r target_hostname </dev/tty || return
     if [[ -z "$target_hostname" ]]; then
       printf 'Cancelled: new IP or hostname is empty.\n'
@@ -68,8 +67,7 @@ function sshcfgip() {
     fi
   fi
 
-  printf 'Update %s: %s -> %s? [y/N] ' \
-    "$selected_host" "$current_hostname" "$target_hostname" >/dev/tty
+  clprint opt "Update $selected_host: $current_hostname -> $target_hostname? [y/N] " >/dev/tty
   IFS= read -r reply </dev/tty || return
   case "$reply" in
     y|Y|yes|YES|Yes) ;;

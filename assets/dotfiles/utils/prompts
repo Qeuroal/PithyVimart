@@ -7,10 +7,14 @@ function ask_confirmation() {
   local choice
 
   [[ "$default_answer" == yes ]] && options='Y/n'
-  printf '%s [%s]: ' "$prompt_text" "$options" >&2
+  if command -v clprint >/dev/null 2>&1; then
+    clprint opt "$prompt_text [$options]: " >&2
+  else
+    printf '%s [%s]: ' "$prompt_text" "$options" >&2
+  fi
   read -r choice || return 1
   case "${choice:-$default_answer}" in
-    y|Y|yes|Yes) return 0 ;;
+    y|Y|yes|YES|Yes) return 0 ;;
     *) return 1 ;;
   esac
 }

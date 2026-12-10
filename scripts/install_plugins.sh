@@ -15,6 +15,7 @@ function sync_plugin() {
   local path="$ZSH_PLUGINS_DIR/$name"
 
   if [[ -e "$path/.git" ]]; then
+    clprint "info" "Updating Zsh plugin '$name'."
     git -C "$path" pull --ff-only
   else
     git clone "https://github.com/zsh-users/$name.git" "$path"
