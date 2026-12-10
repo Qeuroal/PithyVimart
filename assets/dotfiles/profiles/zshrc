@@ -31,7 +31,7 @@ bindkey -e
 WORDCHARS=''
 bindkey '^W' backward-kill-word
 
-# ctrl+v 等价于 ctrl+x ctrl+e
+# Ctrl+g 在编辑器中打开当前命令行
 autoload -Uz edit-command-line
 zle -N edit-command-line
-bindkey '^V' edit-command-line
+bindkey '^G' edit-command-line

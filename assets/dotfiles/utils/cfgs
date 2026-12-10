@@ -24,7 +24,7 @@ vpncfg() {
 function sshcfgip() {
   local ssh_config="$HOME/.ssh/config"
   local target_hostname="${1:-}" selected_host="${2:-}"
-  local current_hostname reply temp_file
+  local current_hostname temp_file
 
   if [[ $# -gt 2 ]]; then
     printf 'Usage: sshcfgip [new-ip-or-hostname] [host]\n' >&2
@@ -59,22 +59,18 @@ function sshcfgip() {
   fi
 
   if [[ -z "$target_hostname" ]]; then
-    printf 'New IP or hostname for %s (current: %s): ' \
-      "$selected_host" "$current_hostname" >/dev/tty
-    IFS= read -r target_hostname </dev/tty || return
+    IFS= read_prompt "New IP or hostname for $selected_host (current: $current_hostname): " \
+      target_hostname </dev/tty 2>/dev/tty || return
     if [[ -z "$target_hostname" ]]; then
       printf 'Cancelled: new IP or hostname is empty.\n'
       return 0
     fi
   fi
 
-  printf 'Update %s: %s -> %s? [y/N] ' \
-    "$selected_host" "$current_hostname" "$target_hostname" >/dev/tty
-  IFS= read -r reply </dev/tty || return
-  case "$reply" in
-    y|Y|yes|YES|Yes) ;;
-    *) printf 'Cancelled.\n'; return 0 ;;
-  esac
+  if ! IFS= ask_confirmation "Update $selected_host: $current_hostname -> $target_hostname?" </dev/tty 2>/dev/tty; then
+    printf 'Cancelled.\n'
+    return 0
+  fi
 
   temp_file=$(mktemp "${ssh_config}.tmp.XXXXXX") || return 1
   if ! awk -v host="$selected_host" -v hostname="$target_hostname" '

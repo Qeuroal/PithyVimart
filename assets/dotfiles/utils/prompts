@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+
+function read_prompt() {
+  if command -v clprint >/dev/null 2>&1; then
+    clprint opt "$1" >&2
+  else
+    printf '%s' "$1" >&2
+  fi
+  read -r "$2"
+}
+
+function ask_confirmation() {
+  local prompt_text="${1:-是否继续？}"
+  local default_answer="${2:-no}"
+  local options='y/N'
+  local choice
+
+  [[ "$default_answer" == yes ]] && options='Y/n'
+  read_prompt "$prompt_text [$options]: " choice || return 1
+  case "${choice:-$default_answer}" in
+    y|Y|yes|YES|Yes) return 0 ;;
+    *) return 1 ;;
+  esac
+}

@@ -6,6 +6,9 @@ PITHY_CUSTOM_CONFIG_PATH="$HOME/.config/pithy_custom_config"
 # WARNING: The environment variables must be imported first.
 [[ -e "$PITHY_DOTFILES_PATH/.env_config" ]] && source "$PITHY_DOTFILES_PATH/.env_config"
 
+# Load locale settings before shell profiles.
+[[ -e "$PITHY_DOTFILES_PATH/profiles/locales" ]] && source "$PITHY_DOTFILES_PATH/profiles/locales"
+
 # If not running interactively, don't do anything
 if [[ $- != *i* ]]; then
   [[ -f "$PITHY_CUSTOM_CONFIG_PATH" ]] && { source "$PITHY_CUSTOM_CONFIG_PATH" || true; }

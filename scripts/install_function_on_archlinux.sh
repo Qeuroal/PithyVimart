@@ -1,17 +1,27 @@
 #!/usr/bin/env bash
 
 function install_software_on_archlinux() {
-  ask_confirmation "Install dependencies?" || { clprint "warning" "Skipped software installation..."; return 0; }
   if [[ "$(has_sudo)" == "0" ]]; then
-    clprint "warning" "You are not the root user."
+    clprint "error" "Package installation requires root or sudo access."
     return
   fi
 
-  asroot pacman -S --noconfirm ctags automake gcc cmake python3 python2 ack git fontconfig ripgrep fzf
-  # node.js
-  asroot pacman -S --noconfirm npm
-  # snack.nvim 依赖: fd-find
-  asroot pacman -S fd
+  local required_packages=(neovim git ripgrep fd gcc make curl jq tar gzip zip unzip fontconfig npm)
+  local optional_packages=(fzf lazygit tmux python)
+  printf 'Required packages\n'
+  print_package_info "${required_packages[@]}"
+  printf '\n'
+  printf 'Optional packages\n'
+  print_package_info "${optional_packages[@]}"
+  printf '\n'
+  if ask_confirmation "Install the required packages?"; then
+    asroot pacman -S --needed --noconfirm "${required_packages[@]}" ||
+      clprint "error" "Required package installation failed."
+  fi
+  if ask_confirmation "Install the optional packages?"; then
+    asroot pacman -S --needed --noconfirm "${optional_packages[@]}" ||
+      clprint "error" "Optional package installation failed."
+  fi
 }
 
 # {{{> 在archlinux安装vimart

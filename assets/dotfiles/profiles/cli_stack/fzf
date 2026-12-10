@@ -4,11 +4,20 @@ if ! command -v fzf &> /dev/null; then
   return 0
 fi
 
-if [[ -n "$ZSH_VERSION" && -t 0 ]]; then
-  source <(fzf --zsh)
-elif [[ -n "$BASH_VERSION" ]]; then
-  eval "$(fzf --bash)"
+if [[ -n "${ZSH_VERSION:-}" && -t 0 ]]; then
+  if _pithy_fzf_init=$(fzf --zsh 2>/dev/null); then
+    eval "$_pithy_fzf_init"
+  elif [[ -e /usr/share/doc/fzf/examples/key-bindings.zsh ]]; then
+    source /usr/share/doc/fzf/examples/key-bindings.zsh
+  fi
+elif [[ -n "${BASH_VERSION:-}" ]]; then
+  if _pithy_fzf_init=$(fzf --bash 2>/dev/null); then
+    eval "$_pithy_fzf_init"
+  elif [[ -e /usr/share/doc/fzf/examples/key-bindings.bash ]]; then
+    source /usr/share/doc/fzf/examples/key-bindings.bash
+  fi
 fi
+unset _pithy_fzf_init
 
 # FZF_DEFAULT_COMMAND
 if command -v fd &> /dev/null; then
@@ -18,7 +27,15 @@ elif command -v rg &> /dev/null; then
 fi
 
 # local variables
-local_file_or_dir_fzf_preview='if [ -d {} ]; then if command -v eza >/dev/null 2>&1; then eza --tree --color=always {} | head -n 200; else ls -la {}; fi; elif command -v bat >/dev/null 2>&1; then bat --style=numbers --color=always --line-range=:1024 {}; else head -n 1024 {}; fi'
+local_file_or_dir_fzf_preview='if [ -d {} ]; then
+  if command -v eza >/dev/null 2>&1; then eza --tree --color=always {} | head -n 200; else ls -la {}; fi
+elif command -v bat >/dev/null 2>&1; then
+  bat --style=numbers --color=always --line-range=:1024 {}
+elif command -v batcat >/dev/null 2>&1; then
+  batcat --style=numbers --color=always --line-range=:1024 {}
+else
+  head -n 1024 {}
+fi'
 
 # multi & theme
 export FZF_DEFAULT_OPTS=$'--multi
@@ -70,24 +87,21 @@ fkill() {
   local process_pid
   local process_line
   local kill_error
-  local reply
 
   selected_processes=$(ps -ef | sed 1d | fzf -m --no-preview)
   [[ -z "$selected_processes" ]] && return 0
 
   confirm_processes=$(printf '%s\n' "$selected_processes" |
     awk '{ printf "- %s  %s  %s\n", $2, $8, $1 }')
-  printf 'Kill selected processes (PID, process, user):\n%s\n>>> Confirm? [y/N] ' \
-    "$confirm_processes" >/dev/tty
-  IFS= read -r reply </dev/tty || return
+  {
+    clprint info "Kill selected processes (PID, process, user):"
+    printf '%s\n' "$confirm_processes"
+  } >/dev/tty
 
-  case "$reply" in
-    y|Y|yes|YES|Yes) ;;
-    *)
-      printf 'Cancelled.\n'
-      return 0
-      ;;
-  esac
+  if ! IFS= ask_confirmation "Confirm?" </dev/tty 2>/dev/tty; then
+    printf 'Cancelled.\n'
+    return 0
+  fi
 
   while IFS= read -r process_line; do
     [[ -z "$process_line" ]] && continue
@@ -149,7 +163,6 @@ tt() {
 tks() {
   local sessions
   local session
-  local reply
 
   if (( $# > 0 )); then
     sessions=$(printf '%s\n' "$@")
@@ -160,16 +173,15 @@ tks() {
     ) || return
   fi
 
-  printf 'Kill selected tmux sessions:\n%s\n>>> Confirm? [y/N] ' "$sessions" >/dev/tty
-  IFS= read -r reply </dev/tty || return
+  {
+    clprint info "Kill selected tmux sessions:"
+    printf '%s\n' "$sessions"
+  } >/dev/tty
 
-  case "$reply" in
-    y|Y|yes|YES|Yes) ;;
-    *)
-      printf 'Cancelled.\n'
-      return 0
-      ;;
-  esac
+  if ! IFS= ask_confirmation "Confirm?" </dev/tty 2>/dev/tty; then
+    printf 'Cancelled.\n'
+    return 0
+  fi
 
   while IFS= read -r session; do
     [[ -n "$session" ]] && tmux kill-session -t "$session"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 PITHY_CONFIG_PATH="$HOME/.config/pithy_configs"
+source "$(dirname "${BASH_SOURCE[0]}")/../assets/dotfiles/utils/prompts"
 
 #{{{> backup personal vim configure
 function backup_vim_data() {
@@ -16,10 +17,10 @@ function copy_files() {
 
   local srcpath=${PWD}
   local destpath=$HOME
-  if [ "$#" = "1" ]; then
+  if [[ $# -eq 1 ]]; then
     srcpath=${PWD}
     destpath="$1"
-  elif [ "$#" = "2" ]; then
+  elif [[ $# -eq 2 ]]; then
     srcpath="$1"
     destpath="$2"
   fi
@@ -34,7 +35,7 @@ function copy_files() {
 function is_exist_file()
   {
     local filename=$1
-    if [ -f $filename ]; then
+    if [[ -f "$filename" ]]; then
       echo 1
     else
       echo 0
@@ -55,7 +56,7 @@ function print_logo() {
   echo '/_/      /_/   \__/  /_/ /_/ _\__, /  _____/   /_/   /_/ /_/ /_/ \__,_/  /_/     \__/  by Qeuroal.'
   echo '                             /____/                                                    '
   echo ''
-  echo 'Finish vimart installment!'
+  echo 'Finish PithyVimart installment!'
   echo 'Just enjoy it!'
   echo ''
   printf "%s" "$normal"
@@ -112,19 +113,17 @@ function get_now_timestamp() {
 
 #{{{> has sudo
 function has_sudo() {
-  sudo -v &>/dev/null
-  # sudo or root
-  if [ $? -ne 0 ] && [ "$(id -u)" != "0" ]; then
-    echo 0
-  else
+  if [[ "$(id -u)" == "0" ]] || sudo -v &>/dev/null; then
     echo 1
+  else
+    echo 0
   fi
 }
 #<}}}
 
 #{{{> asroot
 function asroot() {
-  if [ "$(id -u)" -eq 0 ]; then
+  if [[ "$(id -u)" == "0" ]]; then
     "$@"
   else
     sudo "$@"
@@ -132,20 +131,31 @@ function asroot() {
 }
 #<}}}
 
-#{{{> 通用交互询问函数 (默认拒绝)
-# 参数 $1: 提示字符串
-function ask_confirmation() {
-  local prompt_text="${1:-是否继续？}"
-  local choice
-  
-  # 注意提示词改为了 [y/N]，大写 N 表示默认是拒绝
-  read -p "$prompt_text [y/N]: " choice
-  case "$choice" in
-    y|Y|yes|Yes ) 
-      return 0 ;; # 只有明确输入 y/Y 才返回 0 (同意)
-    * ) 
-      return 1 ;; # 其他任何输入 (包括直接回车) 都返回 1 (拒绝)
-  esac
+function print_package_info() {
+  local info_file="$(dirname "${BASH_SOURCE[0]}")/docs/package_info.csv"
+  if [[ ! -r "$info_file" ]]; then
+    printf '  %s\n' "$@"
+    return
+  fi
+
+  awk -v packages="$(printf '%s\n' "$@")" '
+    NR > 1 && (separator = index($0, ",")) {
+      name = substr($0, 1, separator - 1)
+      description = substr($0, separator + 1)
+      sub(/\r$/, "", description)
+      if (description ~ /^".*"$/) {
+        description = substr(description, 2, length(description) - 2)
+        gsub(/""/, "\"", description)
+      }
+      descriptions[name] = description
+    }
+    END {
+      count = split(packages, requested, "\n")
+      for (i = 1; i <= count; i++) {
+        name = requested[i]
+        printf "  %-13s %s\n", name, descriptions[name]
+      }
+    }
+  ' "$info_file"
 }
-#<}}}
 

@@ -4,29 +4,40 @@ source ${PWD}/scripts/prints.sh
 
 # {{{> install softwares
 function install_dependency_on_mac() {
-  ask_confirmation "Install dependencies?" || { clprint "warning" "Skipped software installation..."; return 0; }
-  clprint "info" "Installing softwares..."
-  # xcode-select --install
-  brew install gcc cmake ctags-exuberant ack ripgrep fzf
-  # node.js
-  brew install node
-  # snack.nvim 依赖: fd-find
-  brew install fd
-  # gnu softwares
-  brew install gnu-sed gnu-tar
+  local required_packages=(neovim git ripgrep fd jq gnu-sed gnu-tar zip node)
+  local optional_packages=(fzf lazygit tmux python)
+  printf 'Required packages\n'
+  print_package_info "${required_packages[@]}"
+  printf '\n'
+  printf 'Optional packages\n'
+  print_package_info "${optional_packages[@]}"
+  printf '\n'
+  if ask_confirmation "Install the required packages?"; then
+    if xcode-select -p >/dev/null 2>&1; then
+      brew install "${required_packages[@]}" || clprint "error" "Required package installation failed."
+    else
+      clprint "error" "Required packages need the Xcode Command Line Tools. Run xcode-select --install."
+    fi
+  fi
+  if ask_confirmation "Install the optional packages?"; then
+    brew install "${optional_packages[@]}" || clprint "error" "Optional package installation failed."
+  fi
 }
 # <}}}
 
 # {{{> install fonts
 function install_fonts_on_mac() {
-  if [ ! -e "./assets/remote/font/fonts.tar.gz" ]; then
+  if [[ ! -e "./assets/remote/font/fonts.tar.gz" ]]; then
     clprint "warning" "The fonts.tar.gz file does not exist. Cancel font installation..."
     return
   fi
   clprint "info" "Installing fonts..."
 
   # 解压fonts
-  tar -zxvf ./assets/remote/font/fonts.tar.gz -C ./
+  if ! tar -zxvf ./assets/remote/font/fonts.tar.gz -C ./; then
+    clprint "error" "Font archive extraction failed."
+    return
+  fi
 
   # instal Droid Sans
   rm -rf ~/Library/Fonts/droid_sans_mono

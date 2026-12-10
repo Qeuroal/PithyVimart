@@ -3,8 +3,32 @@
 
 ## MacOS/Linux
 
-- `make build`: 配置 alias, env config, shell config and utils
-- `make cd`: 配置 git config, ssh config and tmux config
+- `make set_dotfiles`: 导入 Git、SSH 和 tmux 配置, 将 dotfiles 链接到 `~/.config/pithy_configs`, 并在已有的 `.bashrc` 和 `.zshrc` 中添加 shell 配置入口. 这个入口会加载别名、环境变量和 shell 工具.
+- `make set_templates`: 将项目的 EditorConfig 模板链接到 `~/.editorconfig`.
+- `make set_profiles`: 将项目的 Starship 配置链接到 `~/.config/starship.toml`.
+- `make set_all`: 执行 `make set_dotfiles`、`make set_templates` 和 `make set_profiles` 的配置步骤.
+- `make build`: 先执行 `make set_all` 的配置步骤, 再处理[软件包和字体安装](../../README.md#依赖项).
+
+```mermaid
+flowchart TB
+    Build["make build"] --> All["make set_all"]
+    All --> Dotfiles["make set_dotfiles<br/>链接 dotfiles, 导入 Git、SSH、tmux 和 Shell 配置"]
+    All --> Templates["make set_templates<br/>链接 EditorConfig 模板"]
+    All --> Profiles["make set_profiles<br/>链接 Starship 配置"]
+
+    Dotfiles --> Done["配置完成"]
+    Templates --> Done
+    Profiles --> Done
+
+    Done -->|从 make build 进入| Packages["分别询问是否安装必选包和可选包"]
+    Packages --> Fonts{"本地有字体压缩包?"}
+    Submodule["make gitsubmoduleupdate<br/>更新资源子模块"] -. 提供字体压缩包 .-> Fonts
+    Fonts -->|有| Install["安装字体"]
+    Fonts -->|无| Skip["跳过字体安装"]
+```
+
+> [!TIP]
+> Make 命令的缩写见 [Makefile 的目标列表](../../Makefile:5).
 
 ## Windows
 

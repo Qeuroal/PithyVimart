@@ -2,43 +2,99 @@
 
 source ${PWD}/scripts/prints.sh
 
-# {{{> 获取ubuntu版本
-function get_ubuntu_version() {
-  line=$(cat /etc/lsb-release | grep "DISTRIB_RELEASE")
-  arr=(${line//=/ })
-  version=(${arr[1]//./ })
-
-  echo ${version[0]}
-}
-# <}}}
-
 # {{{> 安装ubuntu必备软件
 function install_dependency_on_ubuntu() {
-  ask_confirmation "Install dependencies?" || { clprint "warning" "Skipped software installation..."; return 0; }
   if [[ "$(has_sudo)" == "0" ]]; then
-    clprint "warning" "You are not the root user."
+    clprint "error" "Package installation requires root or sudo access."
     return
   fi
 
-  # echo -e "\033[32m==> Installing softwares...\033[0m"
-  clprint "info" "Installing softwares..."
-  asroot apt-get update
+  local required_packages=(git gcc make curl jq tar gzip zip unzip fontconfig neovim ripgrep fd-find npm)
+  local packages=() optional_packages=(fzf tmux python3)
+  local install_required=0 install_optional=0
+  printf 'Required packages\n'
+  print_package_info "${required_packages[@]}"
+  printf '%s\n' 'Compatible installed versions of neovim, ripgrep, fd-find, and Node.js/npm are reused.'
+  printf '\n'
+  printf 'Optional packages\n'
+  print_package_info fzf lazygit tmux python3
+  printf '\n'
+  if ask_confirmation "Install the required packages?"; then
+    install_required=1
+  fi
+  if ask_confirmation "Install the optional packages?"; then
+    install_optional=1
+  fi
+  (( install_required || install_optional )) || return 0
 
-  version=$(get_ubuntu_version)
-  if [ $version -eq 14 ];then
-    asroot apt-get install -y cmake3
-  else
-    asroot apt-get install -y cmake
+  asroot apt-get update || clprint "error" "APT package list update failed."
+
+  local package candidate_package policy candidate installed_version apt_installed_version minimum
+  if (( install_required )); then
+    for package in "${required_packages[@]}"; do
+      candidate_package=$package
+      case "$package" in
+        neovim)
+          minimum=0.11.3
+          installed_version=$(nvim --version 2>/dev/null | awk 'NR == 1 { sub(/^v/, "", $2); print $2 }')
+          ;;
+        ripgrep)
+          minimum=14
+          installed_version=$(rg --version 2>/dev/null | awk 'NR == 1 { print $2 }')
+          ;;
+        fd-find)
+          minimum=8.4
+          installed_version=$({ fd --version 2>/dev/null || fdfind --version 2>/dev/null; } |
+            awk 'NR == 1 { print $2 }')
+          ;;
+        npm)
+          candidate_package=nodejs
+          minimum=22
+          installed_version=$(node --version 2>/dev/null | awk 'NR == 1 { sub(/^v/, ""); print }')
+          command -v npm >/dev/null 2>&1 || installed_version=
+          ;;
+        *)
+          packages+=("$package")
+          continue
+          ;;
+      esac
+      if [[ -n "$installed_version" ]] && dpkg --compare-versions "$installed_version" ge "$minimum"; then
+        continue
+      fi
+
+      policy=$(LC_ALL=C apt-cache policy "$candidate_package")
+      candidate=$(awk '$1 == "Candidate:" { print $2 }' <<< "$policy")
+      if [[ -n "$candidate" && "$candidate" != "(none)" ]] && dpkg --compare-versions "$candidate" ge "$minimum"; then
+        if [[ "$package" == npm ]]; then
+          apt_installed_version=$(awk '$1 == "Installed:" && $2 != "(none)" { print $2 }' <<< "$policy")
+          # npm can reuse an older nodejs that still satisfies its own package dependency.
+          if [[ -n "$apt_installed_version" ]] && dpkg --compare-versions "$apt_installed_version" lt "$minimum"; then
+            packages+=(nodejs)
+            command -v npm >/dev/null 2>&1 || packages+=(npm)
+          else
+            packages+=(npm)
+          fi
+        else
+          packages+=("$package")
+        fi
+      else
+        clprint "warning" "No compatible ${candidate_package} (>= ${minimum}) in APT. Install a compatible version separately."
+      fi
+    done
+    asroot apt-get install -y "${packages[@]}" || clprint "error" "Required package installation failed."
   fi
 
-  asroot apt-get install -y build-essential fontconfig libfile-next-perl ack-grep git ripgrep fzf
-  # asroot apt-get install -y python3-dev python python-dev
-  asroot apt-get install -y python3 python3-dev python3-env
-  asroot apt-get install -y universal-ctags || asroot apt-get install -y exuberant-ctags
-  # node.js
-  asroot apt-get install -y npm
-  # snack.nvim 依赖: fd-find
-  asroot apt-get install -y fd-find
+  if (( install_optional )); then
+    if ! command -v lazygit >/dev/null 2>&1; then
+      candidate=$(LC_ALL=C apt-cache policy lazygit | awk '$1 == "Candidate:" { print $2 }')
+      if [[ -n "$candidate" && "$candidate" != "(none)" ]]; then
+        optional_packages+=(lazygit)
+      else
+        clprint "warning" "Lazygit is unavailable in APT. See https://github.com/jesseduffield/lazygit#installation"
+      fi
+    fi
+    asroot apt-get install -y "${optional_packages[@]}" || clprint "error" "Optional package installation failed."
+  fi
 }
 # <}}}
 

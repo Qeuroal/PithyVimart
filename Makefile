@@ -6,6 +6,7 @@ SHELL := /bin/bash
 	l local \
 	ul unlocal \
 	build \
+	enhance \
 	sa set_all \
 	sd set_dotfiles \
 	st set_templates \
@@ -15,12 +16,12 @@ SHELL := /bin/bash
 	call cleanall \
 	ccache cleancache \
 	clean_outdated_link \
-	ip install_plugins \
 	gcf gitconfig \
 	gm gitmerge \
 	gs gitsubmodule \
 	gsu gitsubmoduleupdate \
-	gsr gitsubmoduleremote
+	gsr gitsubmoduleremote \
+	help
 
 i install:
 	@rm -rf ~/.config/nvim
@@ -37,6 +38,9 @@ ul unlocal:
 
 build: set_all
 	@bash scripts/install.sh
+
+enhance:
+	@bash scripts/install_enhancements.sh
 
 sa set_all: set_dotfiles set_templates set_profiles
 
@@ -75,9 +79,6 @@ clean_outdated_link:
 	@bash -c '([[ -L ~/.custom_gitconfig ]] && echo "unlinking ~/.custom_gitconfig" && unlink ~/.custom_gitconfig) || echo "no ~/.custom_gitconfig symlink to remove."'
 	@bash -c '([[ -L ~/.ssh/.custom_sshconfig ]] && echo "unlinking ~/.ssh/.custom_sshconfig" && unlinking ~/.ssh/.custom_sshconfig) || echo "no ~/.ssh/.custom_sshconfig symlink to remove."'
 
-ip install_plugins:
-	@bash scripts/install_plugins.sh
-
 GITMERGE_INFO ?=
 MERGE_MSG = merge dev$(if $(GITMERGE_INFO), ($(GITMERGE_INFO)))
 MASTER_WT = $(shell git worktree list --porcelain | awk '/^worktree / {p=substr($$0,10)} /^branch refs\/heads\/master$$/ {print p; exit}')
@@ -104,4 +105,37 @@ gsr gitsubmoduleremote:
 	# `git submodule update` restores the submodule version in the remote repository
 	git submodule update --remote
 
+help:
+	@printf '%s\n' '用法  make <目标> [变量=值]' '' '首次使用建议' \
+		'  1. 运行 make install 安装 Neovim 配置。已有配置请先备份。' \
+		'  2. 按需运行 make build 配置 dotfiles 和安装依赖。如需项目字体，先运行 make gsu。' \
+		'  3. 按需运行 make enhance 安装命令行增强工具。'
+	@printf '\n%s\n' '依赖与插件安装'
+	@printf '  %-28s %s\n' \
+		'build' '配置 dotfiles、模板和 profiles，并交互式安装依赖' \
+		'enhance' '按需安装终端增强工具，如 yazi、lazygit 和 starship'
+	@printf '\n%s\n' '配置'
+	@printf '  %-28s %s\n' \
+		'install (i)' '替换现有 Neovim 配置，将 ~/.config/nvim 链接到项目的 nvim 目录' \
+		'local (l)' '执行 install，再链接本地 PithyVim 核心，可用 NVIM_CORE_PATH 指定路径' \
+		'unlocal (ul)' '移除本地核心链接，并还原 lazy.lua' \
+		'set_all (sa)' '配置 dotfiles、编辑器模板和 profiles' \
+		'set_dotfiles (sd)' '配置 dotfiles' \
+		'set_templates (st)' '将 ~/.editorconfig 链接到项目模板' \
+		'set_profiles (sp)' '链接 profiles'
+	@printf '\n%s\n' '清理'
+	@printf '  %-28s %s\n' \
+		'fresh (fr)' '删除 Neovim 数据目录和插件锁文件' \
+		'clean' '删除 Neovim 配置、缓存、数据和状态目录，以及项目中的锁文件和核心' \
+		'cleanall (call)' '执行 clean，还原 Git 跟踪文件并删除未跟踪文件和 pithyvim.json' \
+		'cleancache (ccache)' '删除 Neovim 的 main.shada 状态文件' \
+		'clean_outdated_link' '移除旧版 dotfiles 的符号链接'
+	@printf '\n%s\n' 'Git'
+	@printf '  %-28s %s\n' \
+		'gitconfig (gcf)' '配置全局 nvimdiff 及 git vd 别名' \
+		'gitmerge (gm)' '将 dev 合并到 master 并推送，可用 GITMERGE_INFO 补充合并说明' \
+		'gitsubmoduleupdate (gsu)' '初始化子模块并检出仓库记录的版本' \
+		'gitsubmoduleremote (gsr)' '将子模块更新到远程版本'
+	@printf '\n%s\n' '帮助'
+	@printf '  %-28s %s\n' 'help' '显示此帮助'
 

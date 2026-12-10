@@ -27,12 +27,9 @@
         - `git clone https://github.com/Qeuroal/PithyVimart.git --recursive -b dev`
 1. 按需运行命令
     - 安装 PithyVimart: `make`
-    - 安装依赖: `make build`. 默认更新 submodule, 即先运行下面的命令
-        ```bash
-        git submodule init
-        git submodule update
-        ```
-    - 彻底删除 PithyVimart: `make cleanall` 或 `make ca`
+    - 配置 dotfiles 并安装依赖: `make build`. 如果需要随项目安装字体, 先运行 `make gsu` 下载字体.
+    - 按需安装[命令行增强工具](#命令行增强工具): `make enhance`.
+    - 彻底删除 PithyVimart: `make cleanall` 或 `make call`
 
 # 安装
 
@@ -46,36 +43,34 @@
 
 ### 依赖项
 
-- 必选项
+| 平台 | 必选包 | 可选包 |
+| --- | --- | --- |
+| Arch Linux / Manjaro | `neovim`, `git`, `ripgrep`, `fd`, `gcc`, `make`, `curl`, `jq`, `tar`, `gzip`, `zip`, `unzip`, `fontconfig`, `npm` | `fzf`, `lazygit`, `tmux`, `python` |
+| Fedora | `neovim`, `git`, `ripgrep`, `fd-find`, `gcc`, `glibc-devel`, `make`, `curl`, `jq`, `tar`, `gzip`, `zip`, `unzip`, `fontconfig`, `npm` | `fzf`, `lazygit`, `tmux`, `python3` |
+| Ubuntu | `git`, `gcc`, `make`, `curl`, `jq`, `tar`, `gzip`, `zip`, `unzip`, `fontconfig`, `neovim`, `ripgrep`, `fd-find`, `npm` | `fzf`, `lazygit`, `tmux`, `python3` |
+| macOS | `neovim`, `git`, `ripgrep`, `fd`, `jq`, `gnu-sed`, `gnu-tar`, `zip`, `node` | `fzf`, `lazygit`, `tmux`, `python` |
 
-    - [neovim](https://github.com/neovim/neovim/blob/master/INSTALL.md#install-from-download). 手动安装步骤:
-        1. 下载 Latest stable release ([macos x64](https://github.com/neovim/neovim/releases/latest/download/nvim-macos-x86_64.tar.gz), [macos arm](https://github.com/neovim/neovim/releases/latest/download/nvim-macos-arm64.tar.gz), [linux](https://github.com/neovim/neovim/releases/latest/download/nvim-linux64.tar.gz))
-        1. 解压, 并修改文件名为nvim
-            ```bash
-            tar -zxvf ./<目标文件> [-C <目标目录>]
-            mv <解压出的文件夹名> nvim
-            ```
-        1. 移动解压的目录到 `/usr/local/`
-            ```bash
-            sudo mv ./nvim /usr/local
-            ```
-        1. 链接可执行文件 nvim 到 `/usr/bin/`
-            ```bash
-            sudo ln -sf /usr/local/bin/nvim /usr/bin/nvim
-            ```
-        1. 重启终端
-    - ripgrep
-    - fd
-    - node
+- 四个平台的可选 Python 依赖均为 **Python 3**. Arch Linux / Manjaro 使用包名 `python`, macOS 的 `python` 是 Homebrew 的 Python 3 公式别名, Fedora 和 Ubuntu 使用包名 `python3`.
+- Ubuntu 会复用符合版本要求的 Neovim (≥ 0.11.3)、ripgrep (≥ 14)、fd (≥ 8.4) 和 Node.js (≥ 22, 且需有 `npm`). APT 没有兼容版本时, 按脚本提示手动安装.
+- Fedora 和 Ubuntu 会检查 `lazygit` 是否已安装或能从已启用的仓库安装. 仓库缺包时, 脚本会提示手动安装, 其他可选包照常处理.
+- 字体独立安装, 详见 [Nerd Fonts 字体](docs/font.md).
 
-- 可选项
-    - eza
-        - Linux下载地址: [https://github.com/eza-community/eza/releases/latest/download/eza_x86_64-unknown-linux-gnu.zip](https://github.com/eza-community/eza/releases/latest/download/eza_x86_64-unknown-linux-gnu.zip)
-        - MacOS 下载: `brew install eza`
+> [!TIP]
+> `make build` 可选择地安装依赖项. 其先显示依赖及用途, 然后分别询问是否安装必选包和整组可选包. Linux 安装需要 root 或 sudo 权限, macOS 使用 Homebrew, 安装必选包前需要 Xcode Command Line Tools.
 
 > [!TIP]
 > **proxy**
 > Linux/MacOS: `export HTTP_PROXY=http://${PROXY_IP:-127.0.0.1}:${PROXY_PORT:-7890} HTTPS_PROXY=http://${PROXY_IP:-127.0.0.1}:${PROXY_PORT:-7890} FTP_PROXY=http://${PROXY_IP:-127.0.0.1}:${PROXY_PORT:-7890} ALL_PROXY=socks://${PROXY_IP:-127.0.0.1}:${PROXY_PORT:-7890} NO_PROXY=localhost,127.0.0.0/8,::1 http_proxy=http://${PROXY_IP:-127.0.0.1}:${PROXY_PORT:-7890} https_proxy=http://${PROXY_IP:-127.0.0.1}:${PROXY_PORT:-7890} ftp_proxy=http://${PROXY_IP:-127.0.0.1}:${PROXY_PORT:-7890} all_proxy=socks://${PROXY_IP:-127.0.0.1}:${PROXY_PORT:-7890} no_proxy=localhost,127.0.0.0/8,::1`
+
+### 命令行增强工具
+
+运行 `make enhance` 可以批量确认安装 `yazi`、`dust`、`lazygit`、`eza`、`bat`、`zoxide`、`starship`、`delta` 和 `uv`. 软件包安装支持 Arch Linux / Manjaro、Fedora、Ubuntu 和 macOS.
+
+PDF 阅读器按平台安装。Linux 使用 Zathura 和 Poppler PDF 后端，macOS 使用 Homebrew Cask 安装 Skim。
+
+同一命令也会同步 `~/.zsh/plugins` 下的 Zsh 语法高亮和自动建议插件. 缺失的插件会自动安装, 已有的插件仓库会通过 Git 快进更新.
+
+脚本会跳过已安装的工具, 并提示当前软件源里缺少的包. 如需下载并安装可执行文件, 见[手动安装命令行增强工具](docs/manual.md#手动安装命令行增强工具).
 
 ## Windows
 
@@ -117,33 +112,6 @@ Install the [PithyVimart](https://github.com/qeuroal/Pithyvimart) with [PowerShe
 > **proxy**
 > - POWERSHELL: `$Env:http_proxy="http://127.0.0.1:7890";$Env:https_proxy="http://127.0.0.1:7890";$Env:socket_proxy="http://127.0.0.1:7890";$Env:all_proxy="http://127.0.0.1:7890"`
 > - CMD: `set "http_proxy=http://127.0.0.1:7890" & set "https_proxy=http://127.0.0.1:7890" & set "all_proxy=http://127.0.0.1:7890" & set "socket_proxy=http://127.0.0.1:7890"`
-
-
-# 插件
-
-## 依赖项
-
-> [!TIP]
-> 方便起见, 可以先不安装这些插件的依赖项, 如果有报错再根据错误信息安装相应的依赖项即可 (`<leader>n` 可以用来查看通知历史, 包括错误信息).
-
-### global
-
-#### npm
-
-- archlinux: `sudo pacman -S --noconfirm npm`
-- ubuntu: `sudo apt-get -y install npm`
-- fedora: `sudo dnf install -y npm`
-- macos: `brew install node`
-
-### markdown
-
-#### markdownlint-cli2
-
-- archlinux: `sudo pacman -S --noconfirm markdownlint-cli2`
-- macos:
-    - `brew install markdownlint-cli2`
-    - `npm install -g markdownlint-cli2`
-- ubuntu: `sudo apt install markdownlint`
 
 # 定制配置
 

@@ -1,24 +1,30 @@
 # General
 
+- [如何在 Linux 和 macOS 上手动安装 Neovim](manual.md#手动安装-neovim).
 - Neovim 默认设置: 见[官方说明](https://neovim.io/doc/user/vim_diff.html#nvim-defaults).
 - 如何查看配置路径
-
-   ```vim
-   :echo stdpath('config')
-   ```
-
+    ```vim
+    :echo stdpath('config')
+    ```
 - 创建用户配置文件 [init.vim](https://neovim.io/doc/user/starting.html#init.vim):
-
-   ```vim
-   :exe 'edit '.stdpath('config').'/init.vim'
-   :write ++p
-   ```
+    ```vim
+    :exe 'edit '.stdpath('config').'/init.vim'
+    :write ++p
+    ```
 
 - 插件运行异常: 在 Neovim 中执行 `:checkhealth <插件名>`, 查看报错信息.
 
 ## Error running markdownlint-cli2: ENOENT: no such file or directory
 
-安装 `markdownlint-cli2`, 具体见[依赖安装说明](../README.md#markdownlint-cli2).
+默认由 Mason 安装 `markdownlint-cli2`. 遇到此报错时, 可以先在 Neovim 中运行 `:Mason` 检查安装状态. 需要手动安装时, 可参考以下命令.
+
+- Arch Linux: `sudo pacman -S --noconfirm markdownlint-cli2`
+- macOS:
+    - `brew install markdownlint-cli2`
+    - `npm install -g markdownlint-cli2`
+- Ubuntu:
+    - 原命令: `sudo apt install markdownlint`. 这个包提供 Ruby 的 `mdl`.
+    - 补充方式: `npm install -g markdownlint-cli2`. 在 Ubuntu 上还需实测 Neovim 能否找到该命令.
 
 ## 重新信任 `.lazy.lua`
 
@@ -52,38 +58,38 @@
 
 - 添加 AppImage ("universal" Linux package)
 
-   The [Releases](https://github.com/neovim/neovim/releases) page provides an [AppImage](https://appimage.org) that runs on most Linux systems. No installation is needed, just download `nvim.appimage` and run it. (It might not work if your Linux distribution is more than 4 years old.)
+    从 [Neovim 发布页](https://github.com/neovim/neovim/releases/latest) 下载对应架构的 AppImage 即可直接运行. 下面以 x86_64 为例. 如果 `uname -m` 显示 `aarch64`, 把下载地址中的 `nvim-linux-x86_64.appimage` 改成 `nvim-linux-arm64.appimage`.
 
-   ```bash
-   curl -LO https://github.com/neovim/neovim/releases/latest/download/nvim.appimage
-   chmod u+x nvim.appimage
-   ./nvim.appimage
-   ```
+    ```bash
+    curl -fL -o nvim.appimage https://github.com/neovim/neovim/releases/latest/download/nvim-linux-x86_64.appimage &&
+    chmod u+x nvim.appimage &&
+    ./nvim.appimage
+    ```
 
-   To expose nvim globally:
+    To expose nvim globally:
 
-   ```bash
-   mkdir -p /opt/nvim
-   mv nvim.appimage /opt/nvim/nvim
-   ```
+    ```bash
+    mkdir -p /opt/nvim
+    mv nvim.appimage /opt/nvim/nvim
+    ```
 
-   And the following line to your shell config (`~/.bashrc`, `~/.zshrc`, ...):
+    And the following line to your shell config (`~/.bashrc`, `~/.zshrc`, ...):
 
-   ```bash
-   export PATH="$PATH:/opt/nvim/"
-   ```
+    ```bash
+    export PATH="$PATH:/opt/nvim/"
+    ```
 
-   If the `./nvim.appimage` command fails, try:
+    If the `./nvim.appimage` command fails, try:
 
-   ```bash
-   ./nvim.appimage --appimage-extract
-   ./squashfs-root/AppRun --version
+    ```bash
+    ./nvim.appimage --appimage-extract
+    ./squashfs-root/AppRun --version
 
-   # Optional: exposing nvim globally.
-   sudo mv squashfs-root /
-   sudo ln -s /squashfs-root/AppRun /usr/bin/nvim
-   nvim
-   ```
+    # Optional: exposing nvim globally.
+    sudo mv squashfs-root /
+    sudo ln -s /squashfs-root/AppRun /usr/bin/nvim
+    nvim
+    ```
 
 - Python module
 
@@ -144,6 +150,18 @@
         sudo apt install neovim
         ```
 
+## Zsh 提示符被输入覆盖
+
+如果输入的命令盖住了 Starship 提示符里的用户名或图标，先运行 `locale charmap`。若输出 `ANSI_X3.4-1968`，当前会话使用的是 ASCII，Zsh 可能算错提示符中 Unicode 字符占用的列数。
+
+在当前会话里设置：
+
+```zsh
+export LC_CTYPE=C.UTF-8
+```
+
+再次运行 `locale charmap`，预期输出 `UTF-8`。如果提示符恢复正常，把上面这行加入 `~/.zshenv`，让新开的 Zsh 会话也生效。若已设置 `LC_ALL`，它会优先于 `LC_CTYPE`。
+
 # macOS
 
 - macOS 上的 Option(Alt)快捷键不生效
@@ -151,7 +169,6 @@
     在我们的配置中, Mac 系统的 Option 键对应的是 Windows 系统的 Alt 键, 如果你的 Option 键没有反应, 通常需要设置一下你的终端, 将 Option 键设置为 Meta 键.
     - iTerm2: 设置方式为 Preference -> Profiles -> Default --> Keys --> Left Option key --> 选中 Esc+
     - alacritty: 设置 `[window]` 的 `option_as_alt` 为 `OnlyLeft`, 如下所示:
-
         ```toml
         [window]
         option_as_alt = "OnlyLeft"

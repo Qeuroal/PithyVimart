@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+
+pulleach() {
+  local repos_dir="${1-./}"
+  local repo
+
+  if [[ $# -gt 1 ]]; then
+    printf 'Usage: pulleach [repos-dir]\n' >&2
+    return 1
+  fi
+
+  if [[ ! -d "$repos_dir" ]]; then
+    printf 'Repository directory not found: %s\n' "$repos_dir" >&2
+    return 1
+  fi
+
+  if [[ -n "${ZSH_VERSION:-}" ]]; then
+    setopt localoptions nonomatch
+  fi
+
+  for repo in "$repos_dir"/*/; do
+    [[ -d "$repo/.git" ]] || continue
+    echo ">>> Updating ${repo%/}"
+    git -C "$repo" pull --ff-only || return 1
+  done
+}
+
+gdl() {
+  local -a api_proxy=(--noproxy api.github.com)
+  local OPTIND=1 OPTARG option
+  while getopts ':p' option; do
+    case "$option" in
+      p) api_proxy=() ;;
+      *)
+        printf 'Error: unknown option -%s\n' "$OPTARG" >&2
+        return 1
+        ;;
+    esac
+  done
+  shift "$((OPTIND - 1))"
+
+  if [[ $# -lt 1 || $# -gt 3 ]]; then
+    printf 'Usage: gdl [-p] OWNER/REPO [ASSET_REGEX [OUTPUT]]\n' >&2
+    return 1
+  fi
+
+  local repo="$1"
+  local pattern="${2:-}"
+  local output="${3:-}"
+  local dependency release matches names filename url message
+  local http_code remaining reset now seconds
+  local system architecture
+  local write_out=$'\n%{http_code}'
+  local token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
+  local -a auth_header=()
+
+  for dependency in curl jq fzf ask_confirmation; do
+    if ! command -v "$dependency" >/dev/null 2>&1; then
+      printf 'Error: %s is required\n' "$dependency" >&2
+      return 1
+    fi
+  done
+
+  if curl --version | awk 'NR == 1 { split($2, v, ".") } END { exit !(v[1] > 7 || (v[1] == 7 && v[2] >= 84)) }'; then
+    write_out+='|%header{x-ratelimit-remaining}|%header{x-ratelimit-reset}'
+  fi
+
+  if [[ -n "$token" ]]; then
+    auth_header=(--header @-)
+  fi
+  printf 'GitHub API curl: %s\n' "${api_proxy[*]:-(using current proxy settings)}" >&2
+  release=$(curl -sSL --write-out "$write_out" "${api_proxy[@]}" \
+    "${auth_header[@]}" \
+    "https://api.github.com/repos/${repo}/releases/latest" <<< "Authorization: Bearer $token") || return 1
+  IFS='|' read -r http_code remaining reset <<< "${release##*$'\n'}"
+  release="${release%$'\n'*}"
+  if [[ "$http_code" != 2[0-9][0-9] ]]; then
+    if [[ "$remaining" == 0 && "$reset" =~ ^[0-9]+$ ]] && now=$(date +%s); then
+      seconds=$((reset - now))
+      if (( seconds > 0 )); then
+        clprint warning "GitHub API rate limit reached. Resets in $((seconds / 60)) min $((seconds % 60)) sec." >&2
+      else
+        clprint warning "GitHub API rate limit reached. The reset time has passed. Try again." >&2
+      fi
+      return 75
+    fi
+    message=$(jq -r '.message // empty' <<< "$release" 2>/dev/null)
+    printf 'GitHub API: %s\n' "${message:-HTTP $http_code}" >&2
+    if [[ "$http_code" == 429 || ( "$http_code" == 403 && "$message" == *"rate limit"* ) ]]; then
+      return 75
+    fi
+    return 1
+  fi
+  matches=$(jq -c --arg pattern "$pattern" \
+    '[.assets[] | select(.name | test($pattern))]' <<< "$release") || return 1
+  case "$(uname -s)" in
+    Linux) system=linux ;;
+    Darwin) system='darwin|macos|osx' ;;
+    FreeBSD) system=freebsd ;;
+    CYGWIN*|MINGW*|MSYS*) system='windows|win32|win64' ;;
+  esac
+  architecture=$(uname -m)
+  case "$architecture" in
+    x86_64|amd64) architecture='x86_64|amd64|x64' ;;
+    aarch64|arm64) architecture='aarch64|arm64' ;;
+    i?86) architecture='i[3-6]86|386|x86(?!_64)' ;;
+    armv7*) architecture='armv7[a-z]*|armhf' ;;
+  esac
+  names=$(jq -r --arg system "${system:-}" --arg arch "$architecture" \
+    --arg native_only "${GHDL_NATIVE_ONLY:-}" '
+    def has_token($token): test("(^|[^a-z0-9])(" + $token + ")([^a-z0-9]|$)"; "i");
+    map(.name) as $names
+    | ($names | map(select($system != "" and has_token($system) and has_token($arch)))) as $native
+    | if ($native | length) > 0 then
+        if $system == "linux" then $native | sort_by(contains("musl") | not) else $native end
+      elif $native_only == "1" then []
+      else $names
+      end
+    | .[]
+  ' <<< "$matches") || return 1
+
+  if [[ -z "$names" ]]; then
+    printf 'Error: no matching release assets for %s\n' "$repo" >&2
+    return 1
+  fi
+
+  filename=$(fzf --no-multi --prompt='Release asset> ' <<< "$names") || return 1
+  url=$(jq -er --arg filename "$filename" \
+    '.[] | select(.name == $filename) | .browser_download_url' <<< "$matches") || return 1
+  output="${output:-$filename}"
+
+  ask_confirmation "Download $filename to $output?" yes || return 1
+  printf 'Downloading: %s\n' "$filename"
+  curl -fL --progress-bar -o "$output" -- "$url" || return 1
+}

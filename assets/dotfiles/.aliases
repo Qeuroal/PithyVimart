@@ -126,7 +126,7 @@ alias gclean='git clean -fd'           # 清空未添加的文件和文件夹
 alias gcf='git config --list --show-origin'  # 查看配置
 # 设置局部级用户信息
 alias git_conflocal_help="echo 'git config --local user.name \$GIT_USERNAME \ngit config --local user.email \$GIT_USERMAIL \ngit config --local credential.helper store \ngit config --local --unset credential.helper \ngit config --local credential.username \$GIT_USERNAME\\n\\ngit remote rm origin \ngit remote add origin \$GIT_REMOTE_URL \ngit push --set-upstream origin master'"
-alias git_conflocal_user="[ -n \"\$GIT_USERNAME\" -a -n \"\$GIT_USERMAIL\" ] && echo 'modify git info' && git config --local user.name \$GIT_USERNAME && git config --local user.email \$GIT_USERMAIL && git config --local credential.helper store && git config --local --unset credential.helper && git config --local credential.username \$GIT_USERNAME"
+alias git_conflocal_user="[[ -n \"\$GIT_USERNAME\" && -n \"\$GIT_USERMAIL\" ]] && echo 'modify git info' && git config --local user.name \$GIT_USERNAME && git config --local user.email \$GIT_USERMAIL && git config --local credential.helper store && git config --local --unset credential.helper && git config --local credential.username \$GIT_USERNAME"
 # lazygit
 if command -v lazygit &> /dev/null; then
   alias lg='lazygit'
@@ -172,6 +172,15 @@ alias tts='tmux attach -t src'
 alias ttp='tmux attach -t pp'
 alias ttn='tmux attach -t note'
 alias ttt='tmux attach -t tmp'
+# 仅在 tmux 外用 tformula 连接会话并渲染公式
+fta() {
+  if [[ -n "${TMUX:-}" ]]; then
+    printf '%s\n' 'ERROR: fta 不能在 tmux 内使用.'
+    return 0
+  fi
+
+  tformula -- tmux attach-session "$@"
+}
 
 # tar
 alias tarx='tar -zxvf'
@@ -181,7 +190,7 @@ alias tarc='tar -zcvf'
 function y() {
   local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
   yazi "$@" --cwd-file="$tmp"
-  if cwd="$(command cat -- "$tmp")" && [ -n "$cwd" ] && [ "$cwd" != "$PWD" ]; then
+  if cwd="$(command cat -- "$tmp")" && [[ -n "$cwd" && "$cwd" != "$PWD" ]]; then
     builtin cd -- "$cwd"
   fi
   rm -f -- "$tmp"
@@ -213,15 +222,15 @@ alias ll='command ls -l --color=auto'
 alias la='command ls -a --color=auto'  # all files and dirs
 alias lla='command ls -al --color=auto'  # long format for all files and dirs
 if command -v eza &> /dev/null; then
-  alias ls='eza --color=always --group-directories-first'                 # ls
-  alias la='eza -a --color=always --group-directories-first'              # all files and dirs
-  alias ll='eza -l --color=always --group-directories-first'              # long format
-  alias l='eza -al --color=always --group-directories-first'              # long format for all files and dir
-  alias lla='eza -al --color=always --group-directories-first'            # long format for all files and dir
-  alias lt='eza -aT --color=always --group-directories-first'             # tree listing
-  alias l.='eza -al --color=always --group-directories-first ../'         # ls on the PARENT directory
-  alias l..='eza -al --color=always --group-directories-first ../../'     # ls on directory 2 levels up
-  alias l...='eza -al --color=always --group-directories-first ../../../' # ls on directory 3 levels up
+  alias ls='eza --color=auto --group-directories-first'                   # ls
+  alias la='eza -a --color=auto --group-directories-first'                # all files and dirs
+  alias ll='eza -l --color=auto --group-directories-first'                # long format
+  alias l='eza -al --color=auto --group-directories-first'                # long format for all files and dir
+  alias lla='eza -alg --color=auto --group-directories-first'             # long format for all files and dir with group
+  alias lt='eza -aT --color=auto --group-directories-first'               # tree listing
+  alias l..='eza -al --color=auto --group-directories-first ../'          # ls on the PARENT directory
+  alias l...='eza -al --color=auto --group-directories-first ../../'      # ls on directory 2 levels up
+  alias l....='eza -al --color=auto --group-directories-first ../../../'  # ls on directory 3 levels up
 fi
 
 # pacman and yay
@@ -330,6 +339,9 @@ if [[ "$OSTYPE" == "linux-gnu"* ]]; then
 
   # sudo
   alias svi='sudo -E nvim'
+
+  # 查看文件权限
+  alias perms='stat -c "%a %A %U %G %n"'
 fi
 
 ############
@@ -385,7 +397,7 @@ alias dcoff='docker-compose stop' # 仅停止容器运行 (不销毁任何数据
 pip3b() { pip3 "$@" --break-system-packages; }
 pipb() { pip "$@" --break-system-packages; }
 cudapy() {
-  if [ $# -lt 2 ]; then
+  if [[ $# -lt 2 ]]; then
     echo "用法: cudapy <GPU_ID> <python_script_or_args>"
     return 1
   fi
