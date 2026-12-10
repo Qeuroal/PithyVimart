@@ -15,6 +15,7 @@ glibc-devel,Object files for development using standard C libraries
 gnu-sed,GNU implementation of the sed stream editor
 gnu-tar,GNU version of the tar archiving utility
 gzip,GNU compression utility
+jq,Command-line JSON processor
 lazygit,Simple terminal UI for Git commands
 make,GNU utility for automating builds
 neovim,Vim-based text editor

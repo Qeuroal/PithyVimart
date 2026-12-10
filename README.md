@@ -45,10 +45,10 @@
 
 | 平台 | 必选包 | 可选包 |
 | --- | --- | --- |
-| Arch Linux / Manjaro | `neovim`, `git`, `ripgrep`, `fd`, `gcc`, `make`, `curl`, `tar`, `gzip`, `unzip`, `fontconfig`, `npm` | `fzf`, `lazygit`, `tmux`, `python` |
-| Fedora | `neovim`, `git`, `ripgrep`, `fd-find`, `gcc`, `glibc-devel`, `make`, `curl`, `tar`, `gzip`, `unzip`, `fontconfig`, `npm` | `fzf`, `lazygit`, `tmux`, `python3` |
-| Ubuntu | `git`, `gcc`, `make`, `curl`, `tar`, `gzip`, `unzip`, `fontconfig`, `neovim`, `ripgrep`, `fd-find`, `npm` | `fzf`, `lazygit`, `tmux`, `python3` |
-| macOS | `neovim`, `git`, `ripgrep`, `fd`, `gnu-sed`, `gnu-tar`, `node` | `fzf`, `lazygit`, `tmux`, `python` |
+| Arch Linux / Manjaro | `neovim`, `git`, `ripgrep`, `fd`, `gcc`, `make`, `curl`, `jq`, `tar`, `gzip`, `unzip`, `fontconfig`, `npm` | `fzf`, `lazygit`, `tmux`, `python` |
+| Fedora | `neovim`, `git`, `ripgrep`, `fd-find`, `gcc`, `glibc-devel`, `make`, `curl`, `jq`, `tar`, `gzip`, `unzip`, `fontconfig`, `npm` | `fzf`, `lazygit`, `tmux`, `python3` |
+| Ubuntu | `git`, `gcc`, `make`, `curl`, `jq`, `tar`, `gzip`, `unzip`, `fontconfig`, `neovim`, `ripgrep`, `fd-find`, `npm` | `fzf`, `lazygit`, `tmux`, `python3` |
+| macOS | `neovim`, `git`, `ripgrep`, `fd`, `jq`, `gnu-sed`, `gnu-tar`, `node` | `fzf`, `lazygit`, `tmux`, `python` |
 
 - 四个平台的可选 Python 依赖均为 **Python 3**. Arch Linux / Manjaro 使用包名 `python`, macOS 的 `python` 是 Homebrew 的 Python 3 公式别名, Fedora 和 Ubuntu 使用包名 `python3`.
 - Ubuntu 会复用符合版本要求的 Neovim (≥ 0.11.3)、ripgrep (≥ 14)、fd (≥ 8.4) 和 Node.js (≥ 22, 且需有 `npm`). APT 没有兼容版本时, 按脚本提示手动安装.
