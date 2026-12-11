@@ -72,7 +72,6 @@ gdl() {
   if [[ -n "$token" ]]; then
     auth_header=(--header @-)
   fi
-  printf 'GitHub API curl: %s\n' "${api_proxy[*]:-(using current proxy settings)}" >&2
   release=$(curl -sSL --write-out "$write_out" "${api_proxy[@]}" \
     "${auth_header[@]}" \
     "https://api.github.com/repos/${repo}/releases/latest" <<< "Authorization: Bearer $token") || return 1

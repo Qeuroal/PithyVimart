@@ -45,7 +45,7 @@ function install_versioned_package() {
 
 function install_versioned_dependencies() {
   local manager=$1 prefix="$HOME/.local" original_path=$PATH
-  local tool minimum local_bin_needed=0 failed=0
+  local tool minimum proxy_mode local_bin_needed=0 failed=0
   local packages=() aliases=()
   export PATH="$prefix/bin:$PATH"
   for tool in nvim rg fd node; do
@@ -73,7 +73,9 @@ function install_versioned_dependencies() {
         clprint warning "Could not install a compatible $tool through $manager."
       hash -r
       if ! installed_tool_meets_minimum "$tool" "$minimum" "${aliases[@]}"; then
-        clprint info "Downloading the official $tool archive (requires >= $minimum)."
+        proxy_mode=--noproxy
+        [[ "$tool" == node ]] && proxy_mode=--proxy
+        clprint info "API$proxy_mode: Downloading the official $tool archive (requires >= $minimum)."
         if ! install_tool_archive "$tool" "$prefix" "" true "$minimum"; then
           clprint error "Could not download or install $tool (>= $minimum)."
           failed=1
