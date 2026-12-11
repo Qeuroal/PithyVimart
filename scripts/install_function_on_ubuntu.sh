@@ -9,11 +9,11 @@ function install_dependency_on_ubuntu() {
     return
   fi
 
-  local required_packages=(git gcc make curl jq tar gzip zip unzip fontconfig neovim ripgrep fd-find npm)
-  local packages=() optional_packages=(fzf tmux python3)
+  local required_packages=(git gcc make curl jq tar gzip zip unzip fontconfig)
+  local optional_packages=(fzf tmux python3)
   local install_required=0 install_optional=0
   printf 'Required packages\n'
-  print_package_info "${required_packages[@]}"
+  print_package_info "${required_packages[@]}" neovim ripgrep fd-find npm
   printf '%s\n' 'Compatible installed versions of neovim, ripgrep, fd-find, and Node.js/npm are reused.'
   printf '\n'
   printf 'Optional packages\n'
@@ -29,59 +29,10 @@ function install_dependency_on_ubuntu() {
 
   asroot apt-get update || clprint "error" "APT package list update failed."
 
-  local package candidate_package policy candidate installed_version apt_installed_version minimum
+  local candidate
   if (( install_required )); then
-    for package in "${required_packages[@]}"; do
-      candidate_package=$package
-      case "$package" in
-        neovim)
-          minimum=0.11.3
-          installed_version=$(nvim --version 2>/dev/null | awk 'NR == 1 { sub(/^v/, "", $2); print $2 }')
-          ;;
-        ripgrep)
-          minimum=14
-          installed_version=$(rg --version 2>/dev/null | awk 'NR == 1 { print $2 }')
-          ;;
-        fd-find)
-          minimum=8.4
-          installed_version=$({ fd --version 2>/dev/null || fdfind --version 2>/dev/null; } |
-            awk 'NR == 1 { print $2 }')
-          ;;
-        npm)
-          candidate_package=nodejs
-          minimum=22
-          installed_version=$(node --version 2>/dev/null | awk 'NR == 1 { sub(/^v/, ""); print }')
-          command -v npm >/dev/null 2>&1 || installed_version=
-          ;;
-        *)
-          packages+=("$package")
-          continue
-          ;;
-      esac
-      if [[ -n "$installed_version" ]] && dpkg --compare-versions "$installed_version" ge "$minimum"; then
-        continue
-      fi
-
-      policy=$(LC_ALL=C apt-cache policy "$candidate_package")
-      candidate=$(awk '$1 == "Candidate:" { print $2 }' <<< "$policy")
-      if [[ -n "$candidate" && "$candidate" != "(none)" ]] && dpkg --compare-versions "$candidate" ge "$minimum"; then
-        if [[ "$package" == npm ]]; then
-          apt_installed_version=$(awk '$1 == "Installed:" && $2 != "(none)" { print $2 }' <<< "$policy")
-          # npm can reuse an older nodejs that still satisfies its own package dependency.
-          if [[ -n "$apt_installed_version" ]] && dpkg --compare-versions "$apt_installed_version" lt "$minimum"; then
-            packages+=(nodejs)
-            command -v npm >/dev/null 2>&1 || packages+=(npm)
-          else
-            packages+=(npm)
-          fi
-        else
-          packages+=("$package")
-        fi
-      else
-        clprint "warning" "No compatible ${candidate_package} (>= ${minimum}) in APT. Install a compatible version separately."
-      fi
-    done
-    asroot apt-get install -y "${packages[@]}" || clprint "error" "Required package installation failed."
+    asroot apt-get install -y "${required_packages[@]}" || clprint "error" "Required package installation failed."
+    install_versioned_dependencies apt-get
   fi
 
   if (( install_optional )); then

@@ -51,7 +51,7 @@
 | macOS | `neovim`, `git`, `ripgrep`, `fd`, `jq`, `gnu-sed`, `gnu-tar`, `zip`, `node` | `fzf`, `lazygit`, `tmux`, `python` |
 
 - 四个平台的可选 Python 依赖均为 **Python 3**. Arch Linux / Manjaro 使用包名 `python`, macOS 的 `python` 是 Homebrew 的 Python 3 公式别名, Fedora 和 Ubuntu 使用包名 `python3`.
-- Ubuntu 会复用符合版本要求的 Neovim (≥ 0.11.3)、ripgrep (≥ 14)、fd (≥ 8.4) 和 Node.js (≥ 22, 且需有 `npm`). APT 没有兼容版本时, 按脚本提示手动安装.
+- Ubuntu、Fedora、Arch Linux（含 Manjaro）和 macOS 会复用符合版本要求的 Neovim (≥ 0.11.3)、ripgrep (≥ 14)、fd (≥ 8.4) 和 Node.js (≥ 22, 且需有 `npm`). 包管理器无法提供兼容版本时, 会下载匹配系统和架构的官方预编译包并安装到 `~/.local`. 按提示将 `~/.local/bin` 放到 `PATH` 前面.
 - Fedora 和 Ubuntu 会检查 `lazygit` 是否已安装或能从已启用的仓库安装. 仓库缺包时, 脚本会提示手动安装, 其他可选包照常处理.
 - 字体独立安装, 详见 [Nerd Fonts 字体](docs/font.md).
 

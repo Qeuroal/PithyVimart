@@ -54,7 +54,11 @@ gdl() {
   local token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
   local -a auth_header=()
 
-  for dependency in curl jq fzf ask_confirmation; do
+  local -a dependencies=(curl jq)
+  if [[ "${GHDL_AUTO:-}" != 1 ]]; then
+    dependencies+=(fzf ask_confirmation)
+  fi
+  for dependency in "${dependencies[@]}"; do
     if ! command -v "$dependency" >/dev/null 2>&1; then
       printf 'Error: %s is required\n' "$dependency" >&2
       return 1
@@ -124,12 +128,18 @@ gdl() {
     return 1
   fi
 
-  filename=$(fzf --no-multi --prompt='Release asset> ' <<< "$names") || return 1
+  if [[ "${GHDL_AUTO:-}" == 1 ]]; then
+    filename="${names%%$'\n'*}"
+  else
+    filename=$(fzf --no-multi --prompt='Release asset> ' <<< "$names") || return 1
+  fi
   url=$(jq -er --arg filename "$filename" \
     '.[] | select(.name == $filename) | .browser_download_url' <<< "$matches") || return 1
   output="${output:-$filename}"
 
-  ask_confirmation "Download $filename to $output?" yes || return 1
+  if [[ "${GHDL_AUTO:-}" != 1 ]]; then
+    ask_confirmation "Download $filename to $output?" yes || return 1
+  fi
   printf 'Downloading: %s\n' "$filename"
   curl -fL --progress-bar -o "$output" -- "$url" || return 1
 }

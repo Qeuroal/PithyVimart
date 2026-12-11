@@ -4,10 +4,10 @@ source ${PWD}/scripts/prints.sh
 
 # {{{> install softwares
 function install_dependency_on_mac() {
-  local required_packages=(neovim git ripgrep fd jq gnu-sed gnu-tar zip node)
+  local required_packages=(git jq gnu-sed gnu-tar zip)
   local optional_packages=(fzf lazygit tmux python)
   printf 'Required packages\n'
-  print_package_info "${required_packages[@]}"
+  print_package_info "${required_packages[@]}" neovim ripgrep fd node
   printf '\n'
   printf 'Optional packages\n'
   print_package_info "${optional_packages[@]}"
@@ -15,6 +15,7 @@ function install_dependency_on_mac() {
   if ask_confirmation "Install the required packages?"; then
     if xcode-select -p >/dev/null 2>&1; then
       brew install "${required_packages[@]}" || clprint "error" "Required package installation failed."
+      install_versioned_dependencies brew
     else
       clprint "error" "Required packages need the Xcode Command Line Tools. Run xcode-select --install."
     fi

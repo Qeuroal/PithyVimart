@@ -2,7 +2,7 @@
 
 source "${PWD}/scripts/prints.sh"
 source "${PWD}/scripts/shared_function.sh"
-source "${PWD}/assets/dotfiles/utils/gits"
+source "${PWD}/scripts/install_tool_archive.sh"
 
 function package_available() {
   local manager=$1 package=$2 policy
@@ -55,142 +55,6 @@ function install_pdf_viewer() {
     install_enhancement_packages "$manager" "$@"
   fi
 }
-
-function download_enhancement_archive() (
-  local tool=$1 downloads=$2 extension=$3 replace_archive=$4 repo stage download_status
-  local output="$downloads/$tool.$extension"
-  case "$tool" in
-    yazi) repo=sxyazi/yazi ;;
-    dust) repo=bootandy/dust ;;
-    lazygit) repo=jesseduffield/lazygit ;;
-    eza) repo=eza-community/eza ;;
-    bat) repo=sharkdp/bat ;;
-    zoxide) repo=ajeetdsouza/zoxide ;;
-    starship) repo=starship/starship ;;
-    delta) repo=dandavison/delta ;;
-    uv) repo=astral-sh/uv ;;
-    *) return 1 ;;
-  esac
-  mkdir -p "$downloads" || return 1
-  stage=$(mktemp -d "$downloads/.$tool.XXXXXX") || return 1
-  trap 'rm -rf -- "$stage"' EXIT
-  GHDL_NATIVE_ONLY=1 gdl "$repo" "[.]${extension//./[.]}$" "$stage/$tool.$extension" >&2 || {
-    download_status=$?
-    if (( download_status == 75 )); then
-      clprint info "Latest release: https://github.com/$repo/releases/latest" >&2
-    fi
-    return "$download_status"
-  }
-  if [[ "$replace_archive" == *."$extension" && -f "$replace_archive" && ! -L "$replace_archive" ]]; then
-    output="$replace_archive"
-    mv -f -- "$stage/$tool.$extension" "$output" || return 1
-  else
-    if [[ -e "$output" || -L "$output" ]]; then
-      output="$downloads/$tool-${stage##*.}.$extension"
-    fi
-    ln "$stage/$tool.$extension" "$output" || return 1
-  fi
-  clprint info "Downloaded '$output'." >&2
-  printf '%s\n' "$output"
-)
-
-function install_enhancement_archive() (
-  local tool=$1 prefix=$2 local_archive=$3 redownload=$4
-  local destination="$prefix/$tool"
-  local link="$prefix/bin/$tool"
-  local downloads="$HOME/Downloads"
-  local archive stage payload executable answer candidate
-  local download_status=0 extension=tar.gz
-  local -a entries
-
-  shopt -s nullglob
-  [[ "$tool" == yazi || "$local_archive" == *.zip ]] && extension=zip
-  if [[ "$redownload" == false && -n "$local_archive" && -f "$local_archive" && -r "$local_archive" ]]; then
-    archive="$local_archive"
-    clprint info "Using local archive '$archive'." >&2
-  else
-    archive=$(download_enhancement_archive "$tool" "$downloads" "$extension" "$local_archive") || download_status=$?
-  fi
-  if (( download_status == 75 )); then
-    local download_hint="Download the latest $tool .$extension to '$downloads' manually."
-    stage=$(mktemp -d "$downloads/.$tool.wait.XXXXXX") || return 1
-    trap 'rm -rf -- "$stage"' EXIT
-    if [[ "$(uname -s)" == Linux ]]; then
-      download_hint+=" Prefer a musl archive for your architecture if available."
-    fi
-    clprint warning "$download_hint" >&2
-    while :; do
-      IFS= read_prompt "Install $tool from the downloaded archive? [y]es/[n]o/[c]ancel: " answer || return 2
-      case "$answer" in
-        c|C) return 2 ;;
-        n|N|no|No|NO) return 0 ;;
-        y|Y|yes|Yes|YES)
-          for candidate in "$downloads/$tool"*.{tar.gz,zip}; do
-            if [[ -f "$candidate" && -r "$candidate" &&
-              "$candidate" -nt "$stage" && "$candidate" -nt "$archive" ]]; then
-              archive="$candidate"
-            fi
-          done
-          [[ -n "$archive" ]] && break
-          clprint warning "No new $tool archive found in '$downloads' yet." >&2
-          ;;
-      esac
-    done
-    rmdir "$stage" || return 1
-  fi
-  if [[ -z "$archive" ]]; then
-    IFS= read_prompt "Enter the $tool archive filename in $downloads or its full path (Enter to skip): " \
-      archive || return 0
-  fi
-  case "$archive" in
-    ''|-) return 0 ;;
-    '~/'*) archive="$HOME/${archive:2}" ;;
-    /*) ;;
-    *) archive="$downloads/$archive" ;;
-  esac
-  if [[ ! -f "$archive" || ! -r "$archive" || ( "$archive" != *.tar.gz && "$archive" != *.zip ) ]]; then
-    clprint error "Cannot read a .tar.gz or .zip archive at '$archive'." >&2
-    return 1
-  fi
-  if [[ -e "$destination" || -L "$destination" || -e "$link" || -L "$link" ]]; then
-    clprint error "Cannot install $tool because '$destination' or '$link' already exists." >&2
-    return 1
-  fi
-
-  mkdir -p "$prefix/bin" || return 1
-  stage=$(mktemp -d "$prefix/.$tool.XXXXXX") || return 1
-  trap 'rm -rf -- "$stage"' EXIT
-  payload="$stage/extracted"
-  mkdir "$payload" || return 1
-  case "$archive" in
-    *.zip)
-      if ! command -v unzip >/dev/null 2>&1; then
-        clprint error "Install unzip to extract '$archive'." >&2
-        return 1
-      fi
-      unzip -q "$archive" -d "$payload" || return 1
-      ;;
-    *.tar.gz) tar -xzf "$archive" -C "$payload" || return 1 ;;
-  esac
-
-  shopt -s dotglob
-  entries=("$payload"/*)
-  if [[ ${#entries[@]} == 1 && -d "${entries[0]}" && ! -L "${entries[0]}" ]]; then
-    payload="${entries[0]}"
-  fi
-  executable=$(find "$payload" -type f -name "$tool" -print) || return 1
-  if [[ -z "$executable" || "$executable" == *$'\n'* || ! -x "$executable" ]]; then
-    clprint error "Expected one executable named '$tool' in '$archive'." >&2
-    return 1
-  fi
-
-  mkdir "$destination" || return 1
-  if ! mv "$payload"/* "$destination/" || ! ln -s "../$tool/${executable#"$payload"/}" "$link"; then
-    mv "$destination" "$stage/rollback" || clprint error "Could not roll back '$destination'." >&2
-    return 1
-  fi
-  clprint info "Installed $tool at '$destination' and linked '$link'."
-)
 
 function install_enhancements() {
   local platform manager tool package prefix archive_status index archive candidate pdf_viewer
@@ -320,7 +184,7 @@ function install_enhancements() {
       esac
     fi
     [[ -x "$prefix/bin/$tool" ]] && continue
-    if install_enhancement_archive "$tool" "$prefix" "${local_archives[index]}" "$redownload"; then
+    if install_tool_archive "$tool" "$prefix" "${local_archives[index]}" "$redownload"; then
       if [[ -x "$prefix/bin/$tool" ]]; then
         installed_tools+=("$tool")
         installed_manually=true
