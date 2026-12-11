@@ -112,41 +112,32 @@ function import_configure ()
 
 #{{{> configure shell_config
 function configure_shell_config() {
-  local destFile=".zshrc"
-  local srcpath=${PWD}
-  local destpath=$HOME
-  if [[ $# -eq 1 ]]; then
-    destFile="$1"
-  elif [[ $# -eq 2 ]]; then
-    destFile="$1"
-    destpath="$2"
-  elif [[ $# -eq 3 ]]; then
-    destFile="$1"
-    srcpath="$2"
-    destpath="$3"
-  fi
+  local destfilepath=$1 config_file=$2 import_marker=$3
+  local config_path="${PITHY_CONFIG_PATH}/$config_file"
+  local relative_path="${config_path#"$HOME"/}"
+  local shell_path='"$HOME/'"$relative_path"'"'
+  local import_line="[[ -r $shell_path ]] && source $shell_path"
 
-  local destfilepath="${destpath}/${destFile}"
-
-  if [[ ! -e "${PITHY_CONFIG_PATH}/.shell_config" ]]; then
-    clprint "warning" "File .shell_config does not exist."
+  if [[ ! -e "$config_path" ]]; then
+    clprint "error" "Config file does not exist: $config_path"
     return
   fi
 
-  if [[ "$destFile" == .zshrc && ! -e "$destfilepath" && ! -L "$destfilepath" ]]; then
-    touch "$destfilepath" || return 1
-  fi
-
-  if [[ -f "${destfilepath}" ]]; then
-    if [[ `cat ${destfilepath} | grep -c '# import shell_config'` = 0 ]]; then
-      echo "" | tee -a ${destfilepath} > /dev/null
-      echo '# import shell_config' | tee -a ${destfilepath} > /dev/null
-      # echo 'if [[ -f ~/.shell_config ]]; then {source ~/.shell_config}; fi'
-      echo "[[ -e ${PITHY_CONFIG_PATH}/.shell_config ]] && source ${PITHY_CONFIG_PATH}/.shell_config" | tee -a ${destfilepath} > /dev/null
-
-      clprint "info" "Success to import configure to $destfilepath"
+  if [[ -e "$destfilepath" || -L "$destfilepath" ]]; then
+    if [[ ! -f "$destfilepath" || ! -r "$destfilepath" ]]; then
+      clprint "error" "Cannot read $destfilepath as a regular file."
+      return
+    fi
+    if grep -Fxq -- "$import_marker" "$destfilepath"; then
+      return
     fi
   fi
+
+  if ! printf '\n%s\n%s\n' "$import_marker" "$import_line" | tee -a "$destfilepath" > /dev/null; then
+    clprint "error" "Cannot add the $config_file import to $destfilepath."
+    return
+  fi
+  clprint "info" "Success to import configure to $destfilepath"
 }
 #<}}}
 
@@ -173,9 +164,10 @@ function link_dotfiles() {
 
 #{{{> config shell
 function configure_shell() {
-  configure_shell_config ".zshrc"
-  configure_shell_config ".bashrc"
-  # configure_shell_config ".bash_profile"
+  local zsh_dir="${ZDOTDIR:-$HOME}"
+  configure_shell_config "$zsh_dir/.zshenv" ".env_config" "# PITHY: import .env_config"
+  configure_shell_config "$zsh_dir/.zshrc" ".shell_config" "# PITHY: import shell_config"
+  configure_shell_config "$HOME/.bashrc" ".shell_config" "# PITHY: import shell_config"
 }
 #<}}}
 
@@ -186,8 +178,6 @@ function main () {
 
   link_dotfiles
   configure_shell
-
-  return 0
 }
 
 main

@@ -3,8 +3,10 @@
 PITHY_DOTFILES_PATH="$HOME/.config/pithy_configs"
 PITHY_CUSTOM_CONFIG_PATH="$HOME/.config/pithy_custom_config"
 
-# WARNING: The environment variables must be imported first.
-[[ -e "$PITHY_DOTFILES_PATH/.env_config" ]] && source "$PITHY_DOTFILES_PATH/.env_config"
+# Zsh loads the environment from .zshenv.
+if [[ -n "$BASH_VERSION" ]]; then
+  [[ -r "$PITHY_DOTFILES_PATH/.env_config" ]] && source "$PITHY_DOTFILES_PATH/.env_config"
+fi
 
 # Load locale settings before shell profiles.
 [[ -e "$PITHY_DOTFILES_PATH/profiles/locales" ]] && source "$PITHY_DOTFILES_PATH/profiles/locales"
