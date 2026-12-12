@@ -39,3 +39,20 @@ Neovim 会重新读取启动配置, 并在当前界面恢复打开的文件, 标
 按 `i` 回到终端输入模式, 继续输入命令. 切换模式时, 终端里的程序会继续运行.
 
 详见 `:help terminal-input`, `:help CTRL-U` 和 `:help CTRL-D`.
+
+# 将 Conda 环境同步给 tmux
+
+请在 tmux 窗格中运行以下命令.
+
+- `tconda` 同步当前环境. 如果没有激活 Conda 环境, 默认使用 `base`.
+- `tconda myenv` 同步指定的环境 `myenv`. 激活操作只在子 Shell 中生效, 不会切换当前 Shell 的环境.
+
+确认后, 函数会把 `CONDA_DEFAULT_ENV`、`CONDA_PREFIX` 和 `PATH` 写入当前 tmux 服务端的全局环境. 直接回车会取消.
+
+```bash
+tconda myenv
+tmux show-environment -g CONDA_PREFIX
+tmux show-environment -g PATH
+```
+
+已打开的窗格可以用 `conda activate myenv` 切换环境. 新窗格继承 tmux 的环境, 当前会话中的同名变量优先于全局变量.

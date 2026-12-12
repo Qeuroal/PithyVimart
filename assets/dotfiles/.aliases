@@ -172,6 +172,30 @@ alias tts='tmux attach -t src'
 alias ttp='tmux attach -t pp'
 alias ttn='tmux attach -t note'
 alias ttt='tmux attach -t tmp'
+tconda() (
+  if [[ -z "${TMUX:-}" ]]; then
+    clprint error '请在 tmux 中运行 tconda.' >&2
+    return 1
+  fi
+
+  if (( $# > 1 )) || [[ $# == 1 && ( -z "${1:-}" || "$1" == -* ) ]]; then
+    clprint error '用法: tconda [环境名]' >&2
+    return 1
+  fi
+
+  if (( $# == 1 )); then
+    conda activate "$1" || return 1
+  elif [[ -z "${CONDA_DEFAULT_ENV:-}" || -z "${CONDA_PREFIX:-}" ]]; then
+    conda activate base || return 1
+  fi
+
+  ask_confirmation "将 $CONDA_DEFAULT_ENV ($CONDA_PREFIX) 及其 PATH 同步到 tmux 全局环境?" || return 1
+
+  tmux set-environment -g CONDA_DEFAULT_ENV "$CONDA_DEFAULT_ENV" \; \
+    set-environment -g CONDA_PREFIX "$CONDA_PREFIX" \; \
+    set-environment -g PATH "$PATH"
+)
+
 # 仅在 tmux 外用 tformula 连接会话并渲染公式
 fta() {
   if [[ -n "${TMUX:-}" ]]; then
