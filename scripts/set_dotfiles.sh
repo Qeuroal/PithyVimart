@@ -143,22 +143,28 @@ function configure_shell_config() {
 
 #{{{> link dotfiles
 function link_dotfiles() {
+  local dotfiles_path
+  if ! dotfiles_path=$(realpath "$PWD/assets/dotfiles") || [[ ! -d "$dotfiles_path" ]]; then
+    clprint "error" "Cannot resolve the dotfiles directory: $PWD/assets/dotfiles" >&2
+    return 1
+  fi
+
   if [[ -d "$PITHY_CONFIG_PATH" ]]; then
     if [[ -L "$PITHY_CONFIG_PATH" ]]; then
-      unlink $PITHY_CONFIG_PATH
+      unlink "$PITHY_CONFIG_PATH" || return
     else
-      mv $PITHY_CONFIG_PATH $PITHY_CONFIG_PATH.bak
+      mv "$PITHY_CONFIG_PATH" "$PITHY_CONFIG_PATH.bak" || return
     fi
   elif [[ -e "$PITHY_CONFIG_PATH" ]]; then
-    mv $PITHY_CONFIG_PATH $PITHY_CONFIG_PATH.bak
+    mv "$PITHY_CONFIG_PATH" "$PITHY_CONFIG_PATH.bak" || return
   fi
 
   if [[ ! -d "$HOME/.config" ]]; then
-    mkdir -p "$HOME/.config"
+    mkdir -p "$HOME/.config" || return
   fi
 
-  clprint "info" "ln -sf `realpath $PWD/assets/dotfiles` $PITHY_CONFIG_PATH"
-  ln -sf `realpath $PWD/assets/dotfiles` $PITHY_CONFIG_PATH
+  clprint "info" "Linking: $dotfiles_path -> $PITHY_CONFIG_PATH"
+  ln -sf "$dotfiles_path" "$PITHY_CONFIG_PATH"
 }
 #<}}}
 
@@ -176,7 +182,7 @@ function main () {
   import_configure "$HOME/.ssh/config" "# PITHY: import sshconfig" "preimport_sshconfig"
   import_configure "$HOME/.tmux.conf" "# PITHY: import tmux.conf" "import_tmux_conf"
 
-  link_dotfiles
+  link_dotfiles || return
   configure_shell
 }
 

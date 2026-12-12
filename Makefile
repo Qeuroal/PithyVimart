@@ -1,4 +1,4 @@
-NVIM_CORE_PATH = "../pithyvim"
+NVIM_CORE_PATH = ../pithyvim
 # 指定 SHELL 为 /usr/bash
 SHELL := /bin/bash
 
@@ -27,10 +27,14 @@ i install:
 	@rm -rf ~/.config/nvim
 	@rm -rf ./nvim/lazy-lock.json
 	@rm -rf ./nvim/lua/pithyvim
-	@ln -sf `realpath ./nvim` ~/.config/nvim
+	@src=$$(realpath ./nvim) && \
+		printf '==> Linking: %s -> %s\n' "$$src" ~/.config/nvim && \
+		ln -sf "$$src" ~/.config/nvim
 
 l local: install
-	@ln -sf `realpath ${NVIM_CORE_PATH}/lua/pithyvim` ./nvim/lua/pithyvim
+	@src=$$(realpath "$(NVIM_CORE_PATH)/lua/pithyvim") && \
+		printf '==> Linking: %s -> %s\n' "$$src" ./nvim/lua/pithyvim && \
+		ln -sf "$$src" ./nvim/lua/pithyvim
 
 ul unlocal:
 	@[ -L "./nvim/lua/pithyvim" ] && unlink "./nvim/lua/pithyvim" || true
@@ -49,7 +53,9 @@ sd set_dotfiles:
 
 st set_templates:
 	@rm -rf ~/.editorconfig
-	@ln -sf `realpath ./assets/templates/.editorconfig` ~/.editorconfig
+	@src=$$(realpath ./assets/templates/.editorconfig) && \
+		printf '==> Linking: %s -> %s\n' "$$src" ~/.editorconfig && \
+		ln -sf "$$src" ~/.editorconfig
 
 sp set_profiles:
 	@bash scripts/link_profiles.sh

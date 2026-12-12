@@ -271,7 +271,10 @@ ln2cfg() {
     mkdir -p "$dirname"
   fi
 
-  ln -sni $(realpath ./) "$dirname/$filename"
+  local source_path
+  source_path=$(realpath ./) || return
+  printf '==> Linking: %s -> %s\n' "$source_path" "$dirname/$filename"
+  ln -sni "$source_path" "$dirname/$filename"
 }
 
 #########

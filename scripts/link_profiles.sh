@@ -26,10 +26,9 @@ function link_starship_profiles() {
     }
   fi
 
-  if ln -sf "$profile_path" "$config_path"; then
-    clprint "info" "Linked $config_path to $profile_path"
-  else
-    clprint "error" "Failed to link the Starship config: $config_path -> $profile_path"
+  clprint "info" "Linking: $profile_path -> $config_path"
+  if ! ln -sf "$profile_path" "$config_path"; then
+    clprint "error" "Failed to link the Starship config: $profile_path -> $config_path"
   fi
 }
 
@@ -64,10 +63,9 @@ function link_lazygit_profile() {
     backed_up=true
   fi
 
-  if ln -s "$profile_path" "$config_path"; then
-    clprint "info" "Linked $config_path to $profile_path"
-  else
-    clprint "error" "Failed to link the Lazygit config: $config_path -> $profile_path"
+  clprint "info" "Linking: $profile_path -> $config_path"
+  if ! ln -s "$profile_path" "$config_path"; then
+    clprint "error" "Failed to link the Lazygit config: $profile_path -> $config_path"
     if [[ "$backed_up" == true && ! -e "$config_path" && ! -L "$config_path" ]]; then
       mv "$backup_path" "$config_path" || clprint "error" "Failed to restore the Lazygit config: $backup_path"
     fi

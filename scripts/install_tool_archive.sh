@@ -223,15 +223,22 @@ function install_tool_archive() (
     return 1
   fi
 
+  local executable_path="${executable#"$payload"/}"
   mkdir "$destination" || return 1
-  if ! mv "$payload"/* "$destination/" || ! ln -s "../$tool/${executable#"$payload"/}" "$link"; then
+  if ! mv "$payload"/* "$destination/" || ! {
+    clprint info "Linking: $destination/$executable_path -> $link"
+    ln -s "../$tool/$executable_path" "$link"
+  }; then
     mv "$destination" "$stage/rollback" || clprint error "Could not roll back '$destination'." >&2
     return 1
   fi
-  if [[ "$tool" == node ]] && ! ln -s "../$tool/bin/npm" "$prefix/bin/npm"; then
-    unlink "$link"
-    mv "$destination" "$stage/rollback" || clprint error "Could not roll back '$destination'." >&2
-    return 1
+  if [[ "$tool" == node ]]; then
+    clprint info "Linking: $destination/bin/npm -> $prefix/bin/npm"
+    if ! ln -s "../$tool/bin/npm" "$prefix/bin/npm"; then
+      unlink "$link"
+      mv "$destination" "$stage/rollback" || clprint error "Could not roll back '$destination'." >&2
+      return 1
+    fi
   fi
-  clprint info "Installed $tool at '$destination' and linked '$link'."
+  clprint info "Installed $tool at '$destination'."
 )
