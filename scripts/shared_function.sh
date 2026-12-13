@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 
 PITHY_CONFIG_PATH="$HOME/.config/pithy_configs"
-source "$(dirname "${BASH_SOURCE[0]}")/../assets/dotfiles/utils/prompts"
+source "$(dirname "${BASH_SOURCE[0]}")/prints.sh" || {
+  printf '%s\n' 'Failed to load scripts/prints.sh' >&2
+  return 1
+}
+source "$(dirname "${BASH_SOURCE[0]}")/../assets/dotfiles/utils/prompts" || {
+  clprint error "Failed to load assets/dotfiles/utils/prompts" >&2
+  return 1
+}
 
 #{{{> backup personal vim configure
 function backup_vim_data() {
@@ -158,4 +165,3 @@ function print_package_info() {
     }
   ' "$info_file"
 }
-

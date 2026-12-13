@@ -1,6 +1,7 @@
 tt.*
 .tests
 *.bak
+*.bak_*
 doc/tags
 debug
 .repro

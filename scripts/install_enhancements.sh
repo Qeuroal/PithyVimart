@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
-source "${PWD}/scripts/prints.sh"
-source "${PWD}/scripts/shared_function.sh"
+source "${PWD}/scripts/shared_function.sh" || exit 1
 source "${PWD}/scripts/install_tool_archive.sh"
 
 function package_available() {

@@ -29,7 +29,28 @@
     - 安装 PithyVimart: `make`
     - 配置 dotfiles 并安装依赖: `make build`. 如果需要随项目安装字体, 先运行 `make gsu` 下载字体.
     - 按需安装[命令行增强工具](#命令行增强工具): `make enhance`.
-    - 彻底删除 PithyVimart: `make cleanall` 或 `make call`
+
+`make install` 配置 `~/.config/nvim`, `make set_templates` (也由 `make build` 调用) 配置 `~/.editorconfig`. 目标不存在时直接创建软链接, 已正确链接时跳过.
+
+- 已有普通文件或目录时, 确认后将其移到同目录下的 `原名.bak_YYYYMMDD_HHMMSS`, 再创建软链接. 例如 `~/.config/nvim.bak_20261212_203015`. 同名备份已存在时停止.
+- 已有其他软链接时, 确认后仅替换链接, 保留原链接指向的内容.
+- 直接回车会取消当前安装步骤. 建链失败时会尝试恢复原配置.
+
+环境变量 `NOSAFELINK` 非空时 (包括 `0`), `safe_link.sh` 会跳过确认, 先备份已有目标 (包括旧软链接本身), 再替换或移除. 同名备份已存在时仍会停止. 将变量设为空字符串或执行 `unset NOSAFELINK` 可恢复确认. 如需仅对一次安装生效, 使用 `NOSAFELINK=1 make install`.
+
+### 本地 PithyVim 核心
+
+- `make install` 使用插件管理器提供的核心. 如果 `nvim/lua/pithyvim` 已存在, 确认后移除软链接或将普通文件、目录移到时间戳备份路径.
+- `make local` 安装相同的 Neovim 配置, 并将 `nvim/lua/pithyvim` 链接到本地核心. 默认使用 `../pithyvim/lua/pithyvim`, 可用 `make local NVIM_CORE_PATH="/path/to/pithyvim"` 指定仓库.
+- 两个命令都先配置 Neovim, 再处理本地核心. 默认逐项确认. 如果第二步取消或失败, 第一步的结果会保留. 两步都成功后才清除 `nvim/lazy-lock.json`.
+
+## 清理
+
+> [!WARNING]
+> `make cleanall` (别名 `make call`) 会丢弃仓库中的未暂存修改并删除未被 Git 忽略的未跟踪文件和目录. 执行前请先备份本地工作.
+
+- `make clean` 删除 `~/.config/nvim`、`~/.cache/nvim`、`~/.local/share/nvim`、`~/.local/state/nvim` 和项目中的 `nvim/lazy-lock.json`、`nvim/lua/pithyvim`. 即使配置路径是普通目录, 也会被删除.
+- `make cleanall` 先执行 `make clean`, 再执行 `git restore .` 和 `git clean -fd`, 最后删除 `nvim/pithyvim.json`. 该命令会保留已写入 Shell、Git、SSH 和 tmux 配置的导入语句.
 
 # 安装
 

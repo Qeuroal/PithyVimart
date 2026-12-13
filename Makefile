@@ -1,5 +1,4 @@
 NVIM_CORE_PATH = ../pithyvim
-# 指定 SHELL 为 /usr/bash
 SHELL := /bin/bash
 
 .PHONY: i install \
@@ -24,17 +23,14 @@ SHELL := /bin/bash
 	help
 
 i install:
-	@rm -rf ~/.config/nvim
-	@rm -rf ./nvim/lazy-lock.json
-	@rm -rf ./nvim/lua/pithyvim
-	@src=$$(realpath ./nvim) && \
-		printf '==> Linking: %s -> %s\n' "$$src" ~/.config/nvim && \
-		ln -sf "$$src" ~/.config/nvim
+	@bash scripts/shared/safe_link.sh ./nvim "$$HOME/.config/nvim"
+	@bash scripts/shared/safe_link.sh --unlink ./nvim/lua/pithyvim
+	@rm -f ./nvim/lazy-lock.json
 
-l local: install
-	@src=$$(realpath "$(NVIM_CORE_PATH)/lua/pithyvim") && \
-		printf '==> Linking: %s -> %s\n' "$$src" ./nvim/lua/pithyvim && \
-		ln -sf "$$src" ./nvim/lua/pithyvim
+l local:
+	@bash scripts/shared/safe_link.sh ./nvim "$$HOME/.config/nvim"
+	@bash scripts/shared/safe_link.sh "$(NVIM_CORE_PATH)/lua/pithyvim" ./nvim/lua/pithyvim
+	@rm -f ./nvim/lazy-lock.json
 
 ul unlocal:
 	@[ -L "./nvim/lua/pithyvim" ] && unlink "./nvim/lua/pithyvim" || true
@@ -52,10 +48,7 @@ sd set_dotfiles:
 	@bash scripts/set_dotfiles.sh
 
 st set_templates:
-	@rm -rf ~/.editorconfig
-	@src=$$(realpath ./assets/templates/.editorconfig) && \
-		printf '==> Linking: %s -> %s\n' "$$src" ~/.editorconfig && \
-		ln -sf "$$src" ~/.editorconfig
+	@bash scripts/shared/safe_link.sh ./assets/templates/.editorconfig "$$HOME/.editorconfig"
 
 sp set_profiles:
 	@bash scripts/link_profiles.sh
@@ -112,8 +105,9 @@ gsr gitsubmoduleremote:
 	git submodule update --remote
 
 help:
-	@printf '%s\n' '用法  make <目标> [变量=值]' '' '首次使用建议' \
-		'  1. 运行 make install 安装 Neovim 配置。已有配置请先备份。' \
+	@printf '%s\n' '用法  make <目标> [变量=值]' \
+		'  NOSAFELINK 非空时（包括 0）跳过软链接确认，自动备份已有目标' '' '首次使用建议' \
+		'  1. 运行 make install 安装 Neovim 配置。已有配置会在确认后备份并替换。' \
 		'  2. 按需运行 make build 配置 dotfiles 和安装依赖。如需项目字体，先运行 make gsu。' \
 		'  3. 按需运行 make enhance 安装命令行增强工具。'
 	@printf '\n%s\n' '依赖与插件安装'
@@ -122,18 +116,18 @@ help:
 		'enhance' '按需安装终端增强工具，如 yazi、lazygit 和 starship'
 	@printf '\n%s\n' '配置'
 	@printf '  %-28s %s\n' \
-		'install (i)' '替换现有 Neovim 配置，将 ~/.config/nvim 链接到项目的 nvim 目录' \
-		'local (l)' '执行 install，再链接本地 PithyVim 核心，可用 NVIM_CORE_PATH 指定路径' \
+		'install (i)' '将 ~/.config/nvim 链接到项目的 nvim 目录，替换前询问确认' \
+		'local (l)' '安装配置并链接本地 PithyVim 核心，可用 NVIM_CORE_PATH 指定路径' \
 		'unlocal (ul)' '移除本地核心链接，并还原 lazy.lua' \
 		'set_all (sa)' '配置 dotfiles、编辑器模板和 profiles' \
 		'set_dotfiles (sd)' '配置 dotfiles' \
-		'set_templates (st)' '将 ~/.editorconfig 链接到项目模板' \
+		'set_templates (st)' '将 ~/.editorconfig 链接到项目模板，替换前询问确认' \
 		'set_profiles (sp)' '链接 profiles'
 	@printf '\n%s\n' '清理'
 	@printf '  %-28s %s\n' \
 		'fresh (fr)' '删除 Neovim 数据目录和插件锁文件' \
 		'clean' '删除 Neovim 配置、缓存、数据和状态目录，以及项目中的锁文件和核心' \
-		'cleanall (call)' '执行 clean，还原 Git 跟踪文件并删除未跟踪文件和 pithyvim.json' \
+		'cleanall (call)' '执行 clean，丢弃未暂存修改，删除未忽略的未跟踪文件、目录和 pithyvim.json' \
 		'cleancache (ccache)' '删除 Neovim 的 main.shada 状态文件' \
 		'clean_outdated_link' '移除旧版 dotfiles 的符号链接'
 	@printf '\n%s\n' 'Git'
