@@ -2,13 +2,13 @@
 
 function portst() {
   if ! command -v lsof &> /dev/null; then
-    echo "Error: lsof command is not installed"
+    clprint error "lsof command is not installed"
     return 1
   elif [[ -z "$1" ]]; then
-    echo "Usage: lsofport < port number >"
+    printf 'Usage: portst <port>\n' >&2
     return 1
   elif ! [[ "$1" =~ ^[0-9]+$ ]]; then
-    echo "Error: port number must be numeric"
+    clprint error "port number must be numeric"
     return 1
   fi
 

@@ -11,13 +11,13 @@ function lssshcfg() {
     printf 'Usage: lssshcfg [host]\n' >&2
     return 3
   elif [[ ! -f "$target_file" ]]; then
-    printf 'SSH config not found: %s\n' "$target_file" >&2
+    clprint error "SSH config not found: $target_file" >&2
     return 1
   elif [[ $# -eq 1 ]]; then
     selected_host=$1
   else
     if ! command -v fzf &> /dev/null; then
-      printf 'fzf is unavailable; specify a Host as an argument.\n' >&2
+      clprint error "fzf is unavailable; specify a Host as an argument." >&2
       return 1
     fi
     selected_host=$(

@@ -126,7 +126,7 @@ alias gclean='git clean -fd'           # 清空未添加的文件和文件夹
 alias gcf='git config --list --show-origin'  # 查看配置
 # 设置局部级用户信息
 alias git_conflocal_help="echo 'git config --local user.name \$GIT_USERNAME \ngit config --local user.email \$GIT_USERMAIL \ngit config --local credential.helper store \ngit config --local --unset credential.helper \ngit config --local credential.username \$GIT_USERNAME\\n\\ngit remote rm origin \ngit remote add origin \$GIT_REMOTE_URL \ngit push --set-upstream origin master'"
-alias git_conflocal_user="[[ -n \"\$GIT_USERNAME\" && -n \"\$GIT_USERMAIL\" ]] && echo 'modify git info' && git config --local user.name \$GIT_USERNAME && git config --local user.email \$GIT_USERMAIL && git config --local credential.helper store && git config --local --unset credential.helper && git config --local credential.username \$GIT_USERNAME"
+alias git_conflocal_user="[[ -n \"\$GIT_USERNAME\" && -n \"\$GIT_USERMAIL\" ]] && clprint info 'modify git info' && git config --local user.name \$GIT_USERNAME && git config --local user.email \$GIT_USERMAIL && git config --local credential.helper store && git config --local --unset credential.helper && git config --local credential.username \$GIT_USERNAME"
 # lazygit
 if command -v lazygit &> /dev/null; then
   alias lg='lazygit'
@@ -179,7 +179,7 @@ tconda() (
   fi
 
   if (( $# > 1 )) || [[ $# == 1 && ( -z "${1:-}" || "$1" == -* ) ]]; then
-    clprint error '用法: tconda [环境名]' >&2
+    printf '用法: tconda [环境名]\n' >&2
     return 1
   fi
 
@@ -199,8 +199,8 @@ tconda() (
 # 仅在 tmux 外用 tformula 连接会话并渲染公式
 fta() {
   if [[ -n "${TMUX:-}" ]]; then
-    printf '%s\n' 'ERROR: fta 不能在 tmux 内使用.'
-    return 0
+    clprint error 'fta 不能在 tmux 内使用.' >&2
+    return 1
   fi
 
   tformula -- tmux attach-session "$@"
@@ -234,8 +234,8 @@ alias .4='cd ../../../..'
 alias .5='cd ../../../../..'
 
 # ssh
-sshl() { [[ -z "$1" ]] && { echo "⚠️ 缺少服务器地址!"; return 1; }; ssh -L "${2:-9091}:localhost:${3:-${2:-9090}}" "$1"; }
-sshr() { [[ -z "$1" ]] && { echo "⚠️ 缺少服务器地址!"; return 1; }; ssh -R "${2:-7890}:localhost:${3:-${2:-7890}}" "$1"; }
+sshl() { [[ -z "$1" ]] && { clprint error "缺少服务器地址!"; return 1; }; ssh -L "${2:-9091}:localhost:${3:-${2:-9090}}" "$1"; }
+sshr() { [[ -z "$1" ]] && { clprint error "缺少服务器地址!"; return 1; }; ssh -R "${2:-7890}:localhost:${3:-${2:-7890}}" "$1"; }
 
 ############
 # ls & eza
@@ -297,7 +297,7 @@ ln2cfg() {
 
   local source_path
   source_path=$(realpath ./) || return
-  printf '==> Linking: %s -> %s\n' "$source_path" "$dirname/$filename"
+  clprint info "Linking: $source_path -> $dirname/$filename"
   ln -sni "$source_path" "$dirname/$filename"
 }
 

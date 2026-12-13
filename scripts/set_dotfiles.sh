@@ -112,8 +112,8 @@ function configure_shell_config() {
   local shell_path='"$HOME/'"$relative_path"'"'
   local import_line="[[ -r $shell_path ]] && source $shell_path"
 
-  if [[ ! -e "$config_path" ]]; then
-    clprint "error" "Config file does not exist: $config_path"
+  if [[ ! -r "$config_path" ]]; then
+    clprint "error" "Cannot read config file: $config_path"
     return
   fi
 

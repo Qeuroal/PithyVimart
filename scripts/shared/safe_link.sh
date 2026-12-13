@@ -34,7 +34,7 @@ _restore_config() {
 
 function safe_link() {
   if [[ $# != 2 || -z "$1" || -z "$2" ]]; then
-    clprint error "Usage: bash scripts/shared/safe_link.sh SOURCE DEST | --unlink DEST" >&2
+    printf 'Usage: bash scripts/shared/safe_link.sh SOURCE DEST | --unlink DEST\n' >&2
     return 1
   fi
 

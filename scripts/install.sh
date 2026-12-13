@@ -12,23 +12,23 @@ function main() {
   begin=`get_now_timestamp`
   # 平台类型
   type=$(uname)
-  echo "Platform type: "${type}
+  clprint info "Platform type: $type"
 
   if [[ ${type} == "Darwin" ]]; then
     install_vimart_on_mac
   elif [[ ${type} == "FreeBSD" ]]; then
     # installVimartOnFreebsd
-    echo "Not support now!!!"
+    clprint warning "Not support now!!!"
   elif [[ ${type} == "Linux" ]]; then
     tp=$(uname -a)
     if [[ $tp =~ "Android" ]]; then
-      echo "Android isn't suppoted now!!!"
+      clprint warning "Android isn't suppoted now!!!"
       # installVimartOnAndroid
     else
       install_vimart_on_linux
     fi
   else
-    echo "Not support platform type: "${type}
+    clprint error "Not support platform type: $type"
   fi
 
   # 结束时间
@@ -36,7 +36,7 @@ function main() {
   # 共运行时间
   second=`expr ${end} - ${begin}`
   min=`expr ${second} / 60`
-  echo "It takes "${min}" minutes."
+  clprint info "It takes $min minutes."
 }
 
 main

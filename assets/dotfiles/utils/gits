@@ -10,7 +10,7 @@ pulleach() {
   fi
 
   if [[ ! -d "$repos_dir" ]]; then
-    printf 'Repository directory not found: %s\n' "$repos_dir" >&2
+    clprint error "Repository directory not found: $repos_dir" >&2
     return 1
   fi
 
@@ -20,7 +20,7 @@ pulleach() {
 
   for repo in "$repos_dir"/*/; do
     [[ -d "$repo/.git" ]] || continue
-    echo ">>> Updating ${repo%/}"
+    clprint info "Updating ${repo%/}"
     git -C "$repo" pull --ff-only || return 1
   done
 }
@@ -32,7 +32,7 @@ gdl() {
     case "$option" in
       p) api_proxy=() ;;
       *)
-        printf 'Error: unknown option -%s\n' "$OPTARG" >&2
+        clprint error "unknown option -$OPTARG" >&2
         return 1
         ;;
     esac
@@ -60,7 +60,7 @@ gdl() {
   fi
   for dependency in "${dependencies[@]}"; do
     if ! command -v "$dependency" >/dev/null 2>&1; then
-      printf 'Error: %s is required\n' "$dependency" >&2
+      clprint error "$dependency is required" >&2
       return 1
     fi
   done
@@ -123,7 +123,7 @@ gdl() {
   ' <<< "$matches") || return 1
 
   if [[ -z "$names" ]]; then
-    printf 'Error: no matching release assets for %s\n' "$repo" >&2
+    clprint error "no matching release assets for $repo" >&2
     return 1
   fi
 
@@ -139,6 +139,6 @@ gdl() {
   if [[ "${GHDL_AUTO:-}" != 1 ]]; then
     ask_confirmation "Download $filename to $output?" yes || return 1
   fi
-  printf 'Downloading: %s\n' "$filename"
+  clprint info "Downloading: $filename"
   curl -fL --progress-bar -o "$output" -- "$url" || return 1
 }
