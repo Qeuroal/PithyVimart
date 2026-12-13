@@ -39,15 +39,14 @@ function copy_files() {
 #<}}}
 
 #{{{> 判断文件是否存在
-function is_exist_file()
-  {
-    local filename=$1
-    if [[ -f "$filename" ]]; then
-      echo 1
-    else
-      echo 0
-    fi
-  }
+function is_exist_file() {
+  local filename=$1
+  if [[ -f "$filename" ]]; then
+    echo 1
+  else
+    echo 0
+  fi
+}
 #<}}}
 
 #{{{> print PithyVimart logo
@@ -71,44 +70,43 @@ function print_logo() {
 #<}}}
 
 #{{{> 获取linux发行版名称
-function get_linux_distro()
-  {
-    if grep -Eq "Ubuntu" /etc/*-release; then
-      echo "Ubuntu"
-    elif grep -Eq "Deepin" /etc/*-release; then
-      echo "Deepin"
-    elif grep -Eq "Raspbian" /etc/*-release; then
-      echo "Raspbian"
-    elif grep -Eq "uos" /etc/*-release; then
-      echo "UOS"
-    elif grep -Eq "LinuxMint" /etc/*-release; then
-      echo "LinuxMint"
-    elif grep -Eq "elementary" /etc/*-release; then
-      echo "elementaryOS"
-    elif grep -Eq "Debian" /etc/*-release; then
-      echo "Debian"
-    elif grep -Eq "Kali" /etc/*-release; then
-      echo "Kali"
-    elif grep -Eq "Parrot" /etc/*-release; then
-      echo "Parrot"
-    elif grep -Eq "CentOS" /etc/*-release; then
-      echo "CentOS"
-    elif grep -Eq "fedora" /etc/*-release; then
-      echo "fedora"
-    elif grep -Eq "openSUSE" /etc/*-release; then
-      echo "openSUSE"
-    elif grep -Eq "Arch Linux" /etc/*-release; then
-      echo "ArchLinux"
-    elif grep -Eq "ManjaroLinux" /etc/*-release; then
-      echo "ManjaroLinux"
-    elif grep -Eq "Gentoo" /etc/*-release; then
-      echo "Gentoo"
-    elif grep -Eq "alpine" /etc/*-release; then
-      echo "Alpine"
-    else
-      echo "Unknown"
-    fi
-  }
+function get_linux_distro() {
+  if grep -Eq "Ubuntu" /etc/*-release; then
+    echo "Ubuntu"
+  elif grep -Eq "Deepin" /etc/*-release; then
+    echo "Deepin"
+  elif grep -Eq "Raspbian" /etc/*-release; then
+    echo "Raspbian"
+  elif grep -Eq "uos" /etc/*-release; then
+    echo "UOS"
+  elif grep -Eq "LinuxMint" /etc/*-release; then
+    echo "LinuxMint"
+  elif grep -Eq "elementary" /etc/*-release; then
+    echo "elementaryOS"
+  elif grep -Eq "Debian" /etc/*-release; then
+    echo "Debian"
+  elif grep -Eq "Kali" /etc/*-release; then
+    echo "Kali"
+  elif grep -Eq "Parrot" /etc/*-release; then
+    echo "Parrot"
+  elif grep -Eq "CentOS" /etc/*-release; then
+    echo "CentOS"
+  elif grep -Eq "fedora" /etc/*-release; then
+    echo "fedora"
+  elif grep -Eq "openSUSE" /etc/*-release; then
+    echo "openSUSE"
+  elif grep -Eq "Arch Linux" /etc/*-release; then
+    echo "ArchLinux"
+  elif grep -Eq "ManjaroLinux" /etc/*-release; then
+    echo "ManjaroLinux"
+  elif grep -Eq "Gentoo" /etc/*-release; then
+    echo "Gentoo"
+  elif grep -Eq "alpine" /etc/*-release; then
+    echo "Alpine"
+  else
+    echo "Unknown"
+  fi
+}
 #<}}}
 
 #{{{> 获取当前时间戳

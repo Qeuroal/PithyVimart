@@ -21,8 +21,8 @@ proxyst() {
   echo "[Proxy Environment]"
   for v in HTTP_PROXY HTTPS_PROXY FTP_PROXY ALL_PROXY NO_PROXY \
            http_proxy https_proxy ftp_proxy all_proxy no_proxy; do
-      eval val=\$$v
-      printf "%-11s = %s\n" "$v" "${val:-<unset>}"
+    eval val=\$$v
+    printf "%-11s = %s\n" "$v" "${val:-<unset>}"
   done
 }
 alias pst='proxyst'
