@@ -278,6 +278,8 @@ return {
 # 资料相关
 
 - Nerd Fonts 字体: 字体下载与安装方法见 [Nerd Fonts 字体](docs/font.md)
+- [手动安装 TeX Live (Arch Linux, 可选)](docs/manual.md#手动安装-tex-live-arch-linux-可选)
+- [手动安装 Snacks.image 预览依赖 (Arch Linux, 可选)](docs/manual.md#手动安装-snacksimage-预览依赖-arch-linux-可选)
 
 # QAs
 

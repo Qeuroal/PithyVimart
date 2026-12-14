@@ -40,11 +40,16 @@
 
 ## Markdown 图片, 公式和 Mermaid 图表的依赖
 
+Arch Linux 用户可直接查看[手动安装 Snacks.image 预览依赖](manual.md#手动安装-snacksimage-预览依赖-arch-linux-可选).
+
 使用 Snacks 显示这些内容时, 按需安装对应工具:
 
 - **ImageMagick**: 用于图片格式转换. macOS 使用 MacPorts 时, 可执行 `sudo port install imagemagick`.
-- **Mermaid CLI(`mmdc`)**: 用于渲染 Mermaid 图表, 执行 `npm install -g @mermaid-js/mermaid-cli` 安装, 需要先安装 Node.js 和 npm.
-- **LaTeX 编译器**: 渲染 LaTeX 公式需要 `tectonic` 或 `pdflatex`, 仅安装 `mmdc` 无法渲染这类公式.
+- **Ghostscript (`gs`)** 用于渲染 PDF, 包括 Snacks 编译 LaTeX 公式后生成的 PDF.
+- **Mermaid CLI (`mmdc`)** 用于渲染 Mermaid 图表.
+    - Arch Linux 使用 `sudo pacman -S --needed mermaid-cli`.
+    - 其他平台已安装 Node.js 和 npm 时, 可使用 `npm install -g @mermaid-js/mermaid-cli`.
+- **LaTeX 编译器** 用于将公式编译成 PDF, 安装 `tectonic` 或 `pdflatex` 其中之一即可.
 
 安装后, 重新打开终端并启动 Neovim, 执行:
 
