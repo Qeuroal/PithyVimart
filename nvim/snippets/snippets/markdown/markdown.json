@@ -108,5 +108,10 @@
       "==${1}== ${0}"
     ],
     "description": "Insert highlight text"
+  },
+  "Create list of todos": {
+    "prefix": "td",
+    "body": ["- [${1| ,x,-|}] ${2:text}${0}"],
+    "description": "Create list of todos"
   }
 }
