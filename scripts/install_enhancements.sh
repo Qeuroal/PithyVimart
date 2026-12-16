@@ -58,7 +58,7 @@ function install_pdf_viewer() {
 function install_enhancements() {
   local platform manager tool package prefix archive_status index archive candidate pdf_viewer
   local installed_manually=false cancelled=false redownload=false
-  local tools=(yazi dust lazygit eza bat zoxide starship delta uv)
+  local tools=(yazi dust lazygit eza bat zoxide starship delta uv go)
   local requested_tools=() requested_packages=() available_packages=()
   local pdf_packages=()
   local installed_tools=() failed_tools=()
@@ -93,6 +93,8 @@ function install_enhancements() {
     case "$tool:$manager" in
       dust:apt-get|dust:dnf) package=du-dust ;;
       delta:*) package=git-delta ;;
+      go:apt-get) package=golang-go ;;
+      go:dnf) package=golang ;;
     esac
     requested_tools+=("$tool")
     requested_packages+=("$package")
@@ -144,6 +146,9 @@ function install_enhancements() {
   for tool in "${requested_tools[@]}"; do
     if enhancement_installed "$tool"; then
       installed_tools+=("$tool")
+    elif [[ "$tool" == go ]]; then
+      failed_tools+=("$tool")
+      clprint warning "Install the full Go toolchain manually: https://go.dev/doc/install" >&2
     else
       pending_tools+=("$tool")
     fi

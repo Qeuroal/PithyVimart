@@ -85,7 +85,9 @@
 
 ### 命令行增强工具
 
-运行 `make enhance` 可以批量确认安装 `yazi`、`dust`、`lazygit`、`eza`、`bat`、`zoxide`、`starship`、`delta` 和 `uv`. 软件包安装支持 Arch Linux / Manjaro、Fedora、Ubuntu 和 macOS.
+运行 `make enhance` 可以批量确认安装 `yazi`、`dust`、`lazygit`、`eza`、`bat`、`zoxide`、`starship`、`delta`、`uv` 和 `go`. 软件包安装支持 Arch Linux / Manjaro、Fedora、Ubuntu 和 macOS.
+
+`tmux-agent` 首次加载时使用 Go 编译. 如果软件源安装失败, 请按 [Go 官方安装说明](https://go.dev/doc/install) 安装完整工具链.
 
 PDF 阅读器按平台安装。Linux 使用 Zathura 和 Poppler PDF 后端，macOS 使用 Homebrew Cask 安装 Skim。
 

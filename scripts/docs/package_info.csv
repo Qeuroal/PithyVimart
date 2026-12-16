@@ -14,6 +14,9 @@ git-delta,Syntax-highlighting pager for Git and diff output
 glibc-devel,Object files for development using standard C libraries
 gnu-sed,GNU implementation of the sed stream editor
 gnu-tar,GNU version of the tar archiving utility
+go,Go toolchain for building tmux-agent
+golang,Go toolchain for building tmux-agent
+golang-go,Go toolchain for building tmux-agent
 gzip,GNU compression utility
 jq,Command-line JSON processor
 lazygit,Simple terminal UI for Git commands
