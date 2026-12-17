@@ -113,5 +113,10 @@
     "prefix": "td",
     "body": ["- [${1| ,x,-|}] ${2:text}${0}"],
     "description": "Create list of todos"
+  },
+  "Insert a TODO Callout": {
+    "prefix": ["qtodo", "qtd"],
+    "body": "> [!TODO]\n> ",
+    "description": "Insert a TODO callout"
   }
 }
