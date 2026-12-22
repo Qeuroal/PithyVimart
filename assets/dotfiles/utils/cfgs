@@ -67,7 +67,7 @@ function sshcfgip() {
     fi
   fi
 
-  if ! IFS= ask_confirmation "Update $selected_host: $current_hostname -> $target_hostname?" </dev/tty 2>/dev/tty; then
+  if ! IFS= ask_confirmation "Update $selected_host: $current_hostname -> $target_hostname?" yes </dev/tty 2>/dev/tty; then
     clprint info "Cancelled."
     return 0
   fi
