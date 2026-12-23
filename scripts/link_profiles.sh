@@ -26,10 +26,9 @@ function link_starship_profiles() {
     }
   fi
 
-  if ln -sf "$profile_path" "$config_path"; then
-    clprint "info" "Linked $config_path to $profile_path"
-  else
-    clprint "error" "Failed to link the Starship config: $config_path -> $profile_path"
+  clprint "info" "Linking: $profile_path -> $config_path"
+  if ! ln -sf "$profile_path" "$config_path"; then
+    clprint "error" "Failed to link the Starship config: $profile_path -> $config_path"
   fi
 }
 
@@ -64,19 +63,63 @@ function link_lazygit_profile() {
     backed_up=true
   fi
 
-  if ln -s "$profile_path" "$config_path"; then
-    clprint "info" "Linked $config_path to $profile_path"
-  else
-    clprint "error" "Failed to link the Lazygit config: $config_path -> $profile_path"
+  clprint "info" "Linking: $profile_path -> $config_path"
+  if ! ln -s "$profile_path" "$config_path"; then
+    clprint "error" "Failed to link the Lazygit config: $profile_path -> $config_path"
     if [[ "$backed_up" == true && ! -e "$config_path" && ! -L "$config_path" ]]; then
       mv "$backup_path" "$config_path" || clprint "error" "Failed to restore the Lazygit config: $backup_path"
     fi
   fi
 }
 
+function link_herdr_profile() {
+  local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/herdr"
+  local profile_dir="$PWD/assets/dotfiles/profiles/herdr"
+  local name src dst backup
+
+  mkdir -p "$config_dir" || {
+    clprint "error" "Failed to create the Herdr config directory: $config_dir"
+    return
+  }
+
+  for name in config.toml scripts vendor; do
+    src="$profile_dir/$name"
+    dst="$config_dir/$name"
+    backup="$dst.bak"
+
+    if [[ -L "$dst" && "$dst" -ef "$src" ]]; then
+      continue
+    fi
+    if [[ ! -e "$src" ]]; then
+      clprint "error" "Herdr profile is missing: $src"
+      return
+    fi
+    if [[ -e "$dst" || -L "$dst" ]]; then
+      if [[ -e "$backup" || -L "$backup" ]]; then
+        clprint "error" "Cannot back up the Herdr $name because the backup already exists: $backup"
+        return
+      fi
+      mv "$dst" "$backup" || {
+        clprint "error" "Failed to back up the Herdr $name: $dst -> $backup"
+        return
+      }
+    fi
+
+    clprint "info" "Linking: $src -> $dst"
+    if ! ln -s "$src" "$dst"; then
+      clprint "error" "Failed to link the Herdr $name: $src -> $dst"
+      if [[ -e "$backup" || -L "$backup" ]] && [[ ! -e "$dst" && ! -L "$dst" ]]; then
+        mv "$backup" "$dst" || clprint "error" "Failed to restore the Herdr $name: $backup"
+      fi
+      return
+    fi
+  done
+}
+
 function main() {
   link_starship_profiles
   link_lazygit_profile
+  link_herdr_profile
 }
 
 main

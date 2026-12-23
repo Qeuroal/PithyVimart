@@ -73,3 +73,59 @@ macOS 上也可以用 `brew install eza` 安装 eza. Yazi 的软件源和可选�
     ```bash
     export PATH="$HOME/.local/bin:$PATH"
     ```
+
+# 手动安装 TeX Live (Arch Linux, 可选)
+
+如果你长期用 LaTeX 写中英文论文, 希望减少因缺少宏包而中断编译的情况, 建议一次安装 [`texlive-meta`](https://archlinux.org/packages/extra/any/texlive-meta/) 和中英文语言包. 下面的命令会同时升级系统.
+
+```bash
+sudo pacman -Syu --needed texlive-meta texlive-langchinese texlive-langenglish
+```
+
+`texlive-meta` 会安装 XeTeX、LuaTeX、扩展宏包、字体和期刊模板等组件. 中英文支持由 `texlive-langchinese` 和 `texlive-langenglish` 分别提供. 如果已安装部分 TeX Live 组件, 无需先卸载.
+
+按需安装以下工具和文档.
+
+| 使用场景 | 安装命令 |
+| --- | --- |
+| 使用 BibLaTeX 并选择 Biber 作为参考文献后端 | `sudo pacman -S --needed biber` |
+| 使用 Zathura 的 Poppler 后端阅读部分中日韩 PDF 时遇到字符编码问题 | `sudo pacman -S --needed poppler-data` |
+| 离线查阅 TeX Live 文档 | `sudo pacman -S --needed texlive-doc` |
+
+# 手动安装 Snacks.image 预览依赖 (Arch Linux, 可选)
+
+执行 `:checkhealth snacks` 后, 如果 `Snacks.image` 报告以下工具缺失 (`ERROR`), 按需安装对应依赖.
+
+## 安装图片和 PDF 转换工具
+
+在终端执行以下命令, 同时升级系统并安装两个工具.
+
+```bash
+sudo pacman -Syu --needed imagemagick ghostscript
+```
+
+- [ImageMagick](https://archlinux.org/packages/extra/x86_64/imagemagick/) 提供 `magick`, 用于转换非 PNG 图片. 安装后无需另找 `convert`.
+- Ghostscript 提供 `gs`, 用于渲染 PDF.
+
+预览 LaTeX 公式也需要这一步, 因为 Snacks 会先将公式编译成 PDF.
+
+## 安装 LaTeX 编译器
+
+如果已经按上文[安装 TeX Live](#手动安装-tex-live-arch-linux-可选), 且 `command -v pdflatex` 能输出路径, 可以跳过这一步.
+
+如果只需预览公式, 可以单独安装 [Tectonic](https://archlinux.org/packages/extra/x86_64/tectonic/). `tectonic` 和 `pdflatex` 任选其一即可.
+
+```bash
+sudo pacman -S --needed tectonic
+```
+
+## 安装 Mermaid CLI
+
+需要预览 Mermaid 代码块时, 安装 Arch Linux 官方仓库的 [`mermaid-cli`](https://archlinux.org/packages/extra/any/mermaid-cli/) 软件包, 它提供 `mmdc` 命令.
+
+```bash
+sudo pacman -S --needed mermaid-cli
+mmdc --version
+```
+
+安装后重新启动 Neovim, 执行 `:checkhealth snacks`, 确认对应的 `ERROR` 已消失.

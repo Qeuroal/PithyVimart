@@ -3,9 +3,9 @@
 
 ## MacOS/Linux
 
-- `make set_dotfiles`: 导入 Git、SSH 和 tmux 配置, 将 dotfiles 链接到 `~/.config/pithy_configs`, 并在已有的 `.bashrc` 和 `.zshrc` 中添加 shell 配置入口. 这个入口会加载别名、环境变量和 shell 工具.
+- `make set_dotfiles`: 导入 Git、SSH 和 tmux 配置, 并将 dotfiles 链接到 `~/.config/pithy_configs`. 如有需要, 创建 `.zshenv`、`.zshrc` 和 `.bashrc` 并补齐加载入口. `.zshenv` 为交互式和非交互式 zsh 加载环境变量, `.zshrc` 加载交互配置, `.bashrc` 加载 Bash 配置.
 - `make set_templates`: 将项目的 EditorConfig 模板链接到 `~/.editorconfig`.
-- `make set_profiles`: 将项目的 Starship 配置链接到 `~/.config/starship.toml`.
+- `make set_profiles`: 将项目的 Starship、Lazygit 和 Herdr 配置分别链接到 `~/.config/starship.toml`、`~/.config/lazygit/config.yml` 和 `~/.config/herdr/{config.toml,scripts,vendor}`.
 - `make set_all`: 执行 `make set_dotfiles`、`make set_templates` 和 `make set_profiles` 的配置步骤.
 - `make build`: 先执行 `make set_all` 的配置步骤, 再处理[软件包和字体安装](../../README.md#依赖项).
 
@@ -14,7 +14,7 @@ flowchart TB
     Build["make build"] --> All["make set_all"]
     All --> Dotfiles["make set_dotfiles<br/>链接 dotfiles, 导入 Git、SSH、tmux 和 Shell 配置"]
     All --> Templates["make set_templates<br/>链接 EditorConfig 模板"]
-    All --> Profiles["make set_profiles<br/>链接 Starship 配置"]
+    All --> Profiles["make set_profiles<br/>链接 Starship、Lazygit 和 Herdr 配置"]
 
     Dotfiles --> Done["配置完成"]
     Templates --> Done

@@ -7,13 +7,13 @@ fi
 if [[ -n "${ZSH_VERSION:-}" && -t 0 ]]; then
   if _pithy_fzf_init=$(fzf --zsh 2>/dev/null); then
     eval "$_pithy_fzf_init"
-  elif [[ -e /usr/share/doc/fzf/examples/key-bindings.zsh ]]; then
+  elif [[ -r /usr/share/doc/fzf/examples/key-bindings.zsh ]]; then
     source /usr/share/doc/fzf/examples/key-bindings.zsh
   fi
 elif [[ -n "${BASH_VERSION:-}" ]]; then
   if _pithy_fzf_init=$(fzf --bash 2>/dev/null); then
     eval "$_pithy_fzf_init"
-  elif [[ -e /usr/share/doc/fzf/examples/key-bindings.bash ]]; then
+  elif [[ -r /usr/share/doc/fzf/examples/key-bindings.bash ]]; then
     source /usr/share/doc/fzf/examples/key-bindings.bash
   fi
 fi
@@ -99,7 +99,7 @@ fkill() {
   } >/dev/tty
 
   if ! IFS= ask_confirmation "Confirm?" </dev/tty 2>/dev/tty; then
-    printf 'Cancelled.\n'
+    clprint info "Cancelled."
     return 0
   fi
 
@@ -110,8 +110,7 @@ fkill() {
     if ! kill_error=$(kill "-$signal" "$process_pid" 2>&1); then
       case "$kill_error" in
         *[Pp]ermission*|*[Nn]ot\ permitted*)
-          printf '权限不足, 无法终止进程 %s. 请手动执行: sudo kill -%s %s\n' \
-            "$process_pid" "$signal" "$process_pid"
+          clprint error "权限不足, 无法终止进程 $process_pid. 请手动执行: sudo kill -$signal $process_pid"
           ;;
         *)
           printf '%s\n' "$kill_error" >&2
@@ -179,7 +178,7 @@ tks() {
   } >/dev/tty
 
   if ! IFS= ask_confirmation "Confirm?" </dev/tty 2>/dev/tty; then
-    printf 'Cancelled.\n'
+    clprint info "Cancelled."
     return 0
   fi
 

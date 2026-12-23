@@ -7,8 +7,8 @@ source ${PWD}/scripts/install_function_on_fedora.sh
 
 # {{{>安装linux平台字体
 function install_fonts_on_linux() {
-  if [[ ! -e "./assets/remote/font/fonts.tar.gz" ]]; then
-    clprint "warning" "The fonts.tar.gz file does not exist. Cancel font installation..."
+  if [[ ! -r "./assets/remote/font/fonts.tar.gz" ]]; then
+    clprint "warning" "fonts.tar.gz is missing or unreadable. Skipping font installation."
     return
   fi
   # echo -e "\033[32m==> Installing fonts...\033[0m"
@@ -49,44 +49,42 @@ function install_fonts_on_linux() {
 # {{{> 在linux平上台安装vimart
 function install_vimart_on_linux() {
   distro=`get_linux_distro`
-  echo "Linux distro: "${distro}
+  clprint "info" "Linux distro: ${distro}"
 
   if [[ ${distro} == "Ubuntu" ]]; then
     install_vimart_on_ubuntu
   elif [[ ${distro} == "Deepin" ]]; then
-    echo "not support ${distro}"
+    clprint "warning" "Unsupported Linux distro: ${distro}"
   elif [[ ${distro} == "LinuxMint" ]]; then
-    echo "not support ${distro}"
+    clprint "warning" "Unsupported Linux distro: ${distro}"
   elif [[ ${distro} == "elementaryOS" ]]; then
-    echo "not support ${distro}"
+    clprint "warning" "Unsupported Linux distro: ${distro}"
   elif [[ ${distro} == "Debian" ]]; then
-    echo "not support ${distro}"
+    clprint "warning" "Unsupported Linux distro: ${distro}"
   elif [[ ${distro} == "Raspbian" ]]; then
-    echo "not support ${distro}"
+    clprint "warning" "Unsupported Linux distro: ${distro}"
   elif [[ ${distro} == "UOS" ]]; then
-    echo "not support ${distro}"
+    clprint "warning" "Unsupported Linux distro: ${distro}"
   elif [[ ${distro} == "Kali" ]]; then
-    echo "not support ${distro}"
+    clprint "warning" "Unsupported Linux distro: ${distro}"
   elif [[ ${distro} == "Parrot" ]]; then
-    echo "not support ${distro}"
+    clprint "warning" "Unsupported Linux distro: ${distro}"
   elif [[ ${distro} == "CentOS" ]]; then
-    echo "not support ${distro}"
+    clprint "warning" "Unsupported Linux distro: ${distro}"
   elif [[ ${distro} == "fedora" ]]; then
     install_vimart_on_fedora
   elif [[ ${distro} == "openSUSE" ]]; then
-    echo "not support ${distro}"
+    clprint "warning" "Unsupported Linux distro: ${distro}"
   elif [[ ${distro} == "ArchLinux" ]]; then
-    # echo "not support ${distro}"
     install_vimart_on_archlinux
   elif [[ ${distro} == "ManjaroLinux" ]]; then
-    # echo "not support ${distro}"
     install_vimart_on_archlinux
   elif [[ ${distro} == "Gentoo" ]]; then
-    echo "not support ${distro}"
+    clprint "warning" "Unsupported Linux distro: ${distro}"
   elif [[ ${distro} == "Alpine" ]]; then
-    echo "not support ${distro}"
+    clprint "warning" "Unsupported Linux distro: ${distro}"
   else
-    echo "Not support linux distro: "${distro}
+    clprint "warning" "Unsupported Linux distro: ${distro}"
   fi
 }
 # <}}}

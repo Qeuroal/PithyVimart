@@ -6,10 +6,10 @@ function install_software_on_archlinux() {
     return
   fi
 
-  local required_packages=(neovim git ripgrep fd gcc make curl jq tar gzip zip unzip fontconfig npm)
+  local required_packages=(git gcc make curl jq tar gzip zip unzip fontconfig)
   local optional_packages=(fzf lazygit tmux python)
   printf 'Required packages\n'
-  print_package_info "${required_packages[@]}"
+  print_package_info "${required_packages[@]}" neovim ripgrep fd npm
   printf '\n'
   printf 'Optional packages\n'
   print_package_info "${optional_packages[@]}"
@@ -17,6 +17,7 @@ function install_software_on_archlinux() {
   if ask_confirmation "Install the required packages?"; then
     asroot pacman -S --needed --noconfirm "${required_packages[@]}" ||
       clprint "error" "Required package installation failed."
+    install_versioned_dependencies pacman
   fi
   if ask_confirmation "Install the optional packages?"; then
     asroot pacman -S --needed --noconfirm "${optional_packages[@]}" ||

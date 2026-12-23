@@ -13,7 +13,7 @@ vpncfg() {
 
   # Check if file exists
   if [[ ! -f "$target_file" ]]; then
-    echo "Error: File '$target_file' does not exist."
+    clprint error "File '$target_file' does not exist."
     return 1
   fi
 
@@ -30,13 +30,13 @@ function sshcfgip() {
     printf 'Usage: sshcfgip [new-ip-or-hostname] [host]\n' >&2
     return 1
   elif [[ ! -f "$ssh_config" ]]; then
-    printf 'SSH config not found: %s\n' "$ssh_config" >&2
+    clprint error "SSH config not found: $ssh_config" >&2
     return 1
   fi
 
   if [[ -z "$selected_host" ]]; then
     if ! command -v fzf &> /dev/null; then
-      printf 'fzf is unavailable; specify a Host as the second argument.\n' >&2
+      clprint error "fzf is unavailable; specify a Host as the second argument." >&2
       return 1
     fi
     selected_host=$(
@@ -54,7 +54,7 @@ function sshcfgip() {
     found && tolower($1) == "hostname" { print $2; exit }
   ' "$ssh_config")
   if [[ -z "$current_hostname" ]]; then
-    printf 'Host not found or has no HostName: %s\n' "$selected_host" >&2
+    clprint error "Host not found or has no HostName: $selected_host" >&2
     return 1
   fi
 
@@ -62,13 +62,13 @@ function sshcfgip() {
     IFS= read_prompt "New IP or hostname for $selected_host (current: $current_hostname): " \
       target_hostname </dev/tty 2>/dev/tty || return
     if [[ -z "$target_hostname" ]]; then
-      printf 'Cancelled: new IP or hostname is empty.\n'
+      clprint info "Cancelled: new IP or hostname is empty."
       return 0
     fi
   fi
 
-  if ! IFS= ask_confirmation "Update $selected_host: $current_hostname -> $target_hostname?" </dev/tty 2>/dev/tty; then
-    printf 'Cancelled.\n'
+  if ! IFS= ask_confirmation "Update $selected_host: $current_hostname -> $target_hostname?" yes </dev/tty 2>/dev/tty; then
+    clprint info "Cancelled."
     return 0
   fi
 
@@ -86,13 +86,13 @@ function sshcfgip() {
     END { if (!updated) exit 1 }
   ' "$ssh_config" > "$temp_file"; then
     rm -f "$temp_file"
-    printf 'Failed to generate the updated SSH config.\n' >&2
+    clprint error "Failed to generate the updated SSH config." >&2
     return 1
   fi
 
   cp -p "$ssh_config" "${ssh_config}.bak" && mv "$temp_file" "$ssh_config" || {
     rm -f "$temp_file"
-    printf 'Failed to install the updated SSH config.\n' >&2
+    clprint error "Failed to install the updated SSH config." >&2
     return 1
   }
 

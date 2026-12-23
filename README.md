@@ -29,7 +29,28 @@
     - 安装 PithyVimart: `make`
     - 配置 dotfiles 并安装依赖: `make build`. 如果需要随项目安装字体, 先运行 `make gsu` 下载字体.
     - 按需安装[命令行增强工具](#命令行增强工具): `make enhance`.
-    - 彻底删除 PithyVimart: `make cleanall` 或 `make call`
+
+`make install` 配置 `~/.config/nvim`, `make set_templates` (也由 `make build` 调用) 配置 `~/.editorconfig`. 目标不存在时直接创建软链接, 已正确链接时跳过.
+
+- 已有普通文件或目录时, 确认后将其移到同目录下的 `原名.bak_YYYYMMDD_HHMMSS`, 再创建软链接. 例如 `~/.config/nvim.bak_20261212_203015`. 同名备份已存在时停止.
+- 已有其他软链接时, 确认后仅替换链接, 保留原链接指向的内容.
+- 直接回车会取消当前安装步骤. 建链失败时会尝试恢复原配置.
+
+环境变量 `NOSAFELINK` 非空时 (包括 `0`), `safe_link.sh` 会跳过确认, 先备份已有目标 (包括旧软链接本身), 再替换或移除. 同名备份已存在时仍会停止. 将变量设为空字符串或执行 `unset NOSAFELINK` 可恢复确认. 如需仅对一次安装生效, 使用 `NOSAFELINK=1 make install`.
+
+### 本地 PithyVim 核心
+
+- `make install` 使用插件管理器提供的核心. 如果 `nvim/lua/pithyvim` 已存在, 确认后移除软链接或将普通文件、目录移到时间戳备份路径.
+- `make local` 安装相同的 Neovim 配置, 并将 `nvim/lua/pithyvim` 链接到本地核心. 默认使用 `../pithyvim/lua/pithyvim`, 可用 `make local NVIM_CORE_PATH="/path/to/pithyvim"` 指定仓库.
+- 两个命令都先配置 Neovim, 再处理本地核心. 默认逐项确认. 如果第二步取消或失败, 第一步的结果会保留. 两步都成功后才清除 `nvim/lazy-lock.json`.
+
+## 清理
+
+> [!WARNING]
+> `make cleanall` (别名 `make call`) 会丢弃仓库中的未暂存修改并删除未被 Git 忽略的未跟踪文件和目录. 执行前请先备份本地工作.
+
+- `make clean` 删除 `~/.config/nvim`、`~/.cache/nvim`、`~/.local/share/nvim`、`~/.local/state/nvim` 和项目中的 `nvim/lazy-lock.json`、`nvim/lua/pithyvim`. 即使配置路径是普通目录, 也会被删除.
+- `make cleanall` 先执行 `make clean`, 再执行 `git restore .` 和 `git clean -fd`, 最后删除 `nvim/pithyvim.json`. 该命令会保留已写入 Shell、Git、SSH 和 tmux 配置的导入语句.
 
 # 安装
 
@@ -51,7 +72,7 @@
 | macOS | `neovim`, `git`, `ripgrep`, `fd`, `jq`, `gnu-sed`, `gnu-tar`, `zip`, `node` | `fzf`, `lazygit`, `tmux`, `python` |
 
 - 四个平台的可选 Python 依赖均为 **Python 3**. Arch Linux / Manjaro 使用包名 `python`, macOS 的 `python` 是 Homebrew 的 Python 3 公式别名, Fedora 和 Ubuntu 使用包名 `python3`.
-- Ubuntu 会复用符合版本要求的 Neovim (≥ 0.11.3)、ripgrep (≥ 14)、fd (≥ 8.4) 和 Node.js (≥ 22, 且需有 `npm`). APT 没有兼容版本时, 按脚本提示手动安装.
+- Ubuntu、Fedora、Arch Linux（含 Manjaro）和 macOS 会复用符合版本要求的 Neovim (≥ 0.11.3)、ripgrep (≥ 14)、fd (≥ 8.4) 和 Node.js (≥ 22, 且需有 `npm`). 包管理器无法提供兼容版本时, 会下载匹配系统和架构的官方预编译包并安装到 `~/.local`. 按提示将 `~/.local/bin` 放到 `PATH` 前面.
 - Fedora 和 Ubuntu 会检查 `lazygit` 是否已安装或能从已启用的仓库安装. 仓库缺包时, 脚本会提示手动安装, 其他可选包照常处理.
 - 字体独立安装, 详见 [Nerd Fonts 字体](docs/font.md).
 
@@ -64,7 +85,9 @@
 
 ### 命令行增强工具
 
-运行 `make enhance` 可以批量确认安装 `yazi`、`dust`、`lazygit`、`eza`、`bat`、`zoxide`、`starship`、`delta` 和 `uv`. 软件包安装支持 Arch Linux / Manjaro、Fedora、Ubuntu 和 macOS.
+运行 `make enhance` 可以批量确认安装 `yazi`、`dust`、`lazygit`、`eza`、`bat`、`zoxide`、`starship`、`delta`、`uv` 和 `go`. 软件包安装支持 Arch Linux / Manjaro、Fedora、Ubuntu 和 macOS.
+
+`tmux-agent` 首次加载时使用 Go 编译. 如果软件源安装失败, 请按 [Go 官方安装说明](https://go.dev/doc/install) 安装完整工具链.
 
 PDF 阅读器按平台安装。Linux 使用 Zathura 和 Poppler PDF 后端，macOS 使用 Homebrew Cask 安装 Skim。
 
@@ -257,6 +280,8 @@ return {
 # 资料相关
 
 - Nerd Fonts 字体: 字体下载与安装方法见 [Nerd Fonts 字体](docs/font.md)
+- [手动安装 TeX Live (Arch Linux, 可选)](docs/manual.md#手动安装-tex-live-arch-linux-可选)
+- [手动安装 Snacks.image 预览依赖 (Arch Linux, 可选)](docs/manual.md#手动安装-snacksimage-预览依赖-arch-linux-可选)
 
 # QAs
 

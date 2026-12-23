@@ -1,0 +1,109 @@
+onboarding = false
+
+[terminal]
+new_cwd = "follow"
+
+[theme]
+name = "catppuccin"
+auto_switch = false
+
+[ui]
+prompt_new_workspace_name = true
+prompt_new_tab_name = false
+window_title = "{hostname}:{workspace}"
+
+# tmux 风格的底栏和内部窗格分隔线
+tab_bar_position = "bottom"
+tab_bar_right = [
+    { type = "command", command = 'bash "$HOME/.config/herdr/scripts/tmux.sh" status', interval_seconds = 1 },
+    { type = "command", command = 'printf "%s@%s" "$(whoami)" "$(uname -n)"', interval_seconds = 3600 },
+]
+tab_bar_right_separator = " ┃ "
+pane_borders = "auto"
+pane_outer_borders = false
+pane_gaps = false
+pane_scrollbars = false
+accent = "#8aadf4"
+
+sidebar_start_collapsed = true
+sidebar_collapsed_mode = "hidden"
+status_indicators = "symbols"
+
+[ui.toast]
+delivery = "herdr"
+
+[keys]
+prefix = "ctrl+q"
+reload_config = "prefix+shift+r"
+detach = ["prefix+d", "prefix+q"]
+settings = "prefix+,"
+
+# Workspace 对应 tmux Session
+new_workspace = "prefix+n"
+workspace_picker = ["prefix+s", "prefix+w"]
+rename_workspace = "prefix+shift+s"
+previous_workspace = "prefix+ctrl+k"
+next_workspace = "prefix+ctrl+j"
+
+# Tab 对应 tmux Window
+new_tab = "prefix+c"
+switch_tab = "prefix+1..9"
+previous_tab = ["prefix+ctrl+h", "prefix+ctrl+p"]
+next_tab = ["prefix+ctrl+l", "prefix+ctrl+n"]
+move_tab_previous = "prefix+<"
+move_tab_next = "prefix+>"
+close_tab = "prefix+shift+w"
+
+# % 始终平分. | 和无前缀的 Ctrl+h/j/k/l 由下方命令处理.
+split_vertical = "prefix+%"
+split_horizontal = ["prefix+minus", 'prefix+"']
+focus_pane_left = "prefix+h"
+focus_pane_down = "prefix+j"
+focus_pane_up = "prefix+k"
+focus_pane_right = "prefix+l"
+last_pane = ['prefix+ctrl+\', 'ctrl+\']
+cycle_pane_next = ["prefix+tab", "ctrl+space"]
+zoom = "prefix+z"
+close_pane = "prefix+x"
+
+# 复制和历史记录
+copy_mode = "prefix+v"
+edit_scrollback = "prefix+shift+e"
+
+# Herdr 侧栏和 Agent
+toggle_sidebar = "prefix+e"
+previous_agent = "prefix+["
+next_agent = "prefix+]"
+
+# 大写 C 从主目录新建标签, 小写 c 沿用当前目录
+[[keys.command]]
+key = "prefix+shift+c"
+type = "shell"
+command = '"$HERDR_BIN_PATH" tab create --workspace "$HERDR_ACTIVE_WORKSPACE_ID" --cwd "$HOME" --focus'
+
+# 单窗格时左 55%, 右 45%. 后续平分当前窗格.
+[[keys.command]]
+key = "prefix+|"
+type = "shell"
+command = 'bash "$HOME/.config/herdr/scripts/tmux.sh" split'
+
+# Vim 接收四个方向, fzf 接收 Ctrl+j/k. 前缀加方向键字母始终切换窗格.
+[[keys.command]]
+key = "ctrl+h"
+type = "shell"
+command = 'bash "$HOME/.config/herdr/scripts/navigate.sh" left'
+
+[[keys.command]]
+key = "ctrl+j"
+type = "shell"
+command = 'bash "$HOME/.config/herdr/scripts/navigate.sh" down'
+
+[[keys.command]]
+key = "ctrl+k"
+type = "shell"
+command = 'bash "$HOME/.config/herdr/scripts/navigate.sh" up'
+
+[[keys.command]]
+key = "ctrl+l"
+type = "shell"
+command = 'bash "$HOME/.config/herdr/scripts/navigate.sh" right'

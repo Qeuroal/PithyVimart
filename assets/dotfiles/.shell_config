@@ -3,11 +3,13 @@
 PITHY_DOTFILES_PATH="$HOME/.config/pithy_configs"
 PITHY_CUSTOM_CONFIG_PATH="$HOME/.config/pithy_custom_config"
 
-# WARNING: The environment variables must be imported first.
-[[ -e "$PITHY_DOTFILES_PATH/.env_config" ]] && source "$PITHY_DOTFILES_PATH/.env_config"
+# Zsh loads the environment from .zshenv.
+if [[ -n "$BASH_VERSION" ]]; then
+  [[ -r "$PITHY_DOTFILES_PATH/.env_config" ]] && source "$PITHY_DOTFILES_PATH/.env_config"
+fi
 
 # Load locale settings before shell profiles.
-[[ -e "$PITHY_DOTFILES_PATH/profiles/locales" ]] && source "$PITHY_DOTFILES_PATH/profiles/locales"
+[[ -r "$PITHY_DOTFILES_PATH/profiles/locales" ]] && source "$PITHY_DOTFILES_PATH/profiles/locales"
 
 # If not running interactively, don't do anything
 if [[ $- != *i* ]]; then
@@ -17,21 +19,21 @@ fi
 
 # load zshrc/bashrc
 if [[ -n "$ZSH_VERSION" ]]; then
-  [[ -e "$PITHY_DOTFILES_PATH/profiles/zshrc" ]] && source "$PITHY_DOTFILES_PATH/profiles/zshrc"
+  [[ -r "$PITHY_DOTFILES_PATH/profiles/zshrc" ]] && source "$PITHY_DOTFILES_PATH/profiles/zshrc"
 elif [[ -n "$BASH_VERSION" ]]; then
-  [[ -e "$PITHY_DOTFILES_PATH/profiles/bashrc" ]] && source "$PITHY_DOTFILES_PATH/profiles/bashrc"
+  [[ -r "$PITHY_DOTFILES_PATH/profiles/bashrc" ]] && source "$PITHY_DOTFILES_PATH/profiles/bashrc"
 fi
 
 # import aliases
-[[ -e "$PITHY_DOTFILES_PATH/.aliases" ]] && source "$PITHY_DOTFILES_PATH/.aliases"
+[[ -r "$PITHY_DOTFILES_PATH/.aliases" ]] && source "$PITHY_DOTFILES_PATH/.aliases"
 # import cli stack
-[[ -e "$PITHY_DOTFILES_PATH/profiles/cli_stack/setup" ]] && source "$PITHY_DOTFILES_PATH/profiles/cli_stack/setup"
+[[ -r "$PITHY_DOTFILES_PATH/profiles/cli_stack/setup" ]] && source "$PITHY_DOTFILES_PATH/profiles/cli_stack/setup"
 # import utils
-[[ -e "$PITHY_DOTFILES_PATH/utils/setup" ]] && source "$PITHY_DOTFILES_PATH/utils/setup"
+[[ -r "$PITHY_DOTFILES_PATH/utils/setup" ]] && source "$PITHY_DOTFILES_PATH/utils/setup"
 
 # load zshrc_post
 if [[ -n "$ZSH_VERSION" ]]; then
-  [[ -e "$PITHY_DOTFILES_PATH/profiles/zshrc_post" ]] && source "$PITHY_DOTFILES_PATH/profiles/zshrc_post"
+  [[ -r "$PITHY_DOTFILES_PATH/profiles/zshrc_post" ]] && source "$PITHY_DOTFILES_PATH/profiles/zshrc_post"
 fi
 
 #{{{> import custom user config
