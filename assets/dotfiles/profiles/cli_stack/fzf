@@ -68,9 +68,16 @@ unset local_file_or_dir_fzf_preview
 
 # 快速编辑文件
 fe() {
-  local files
-  IFS=$'\n' files=($(fzf --query="$1" --multi --select-1 --exit-0))
-  [[ -n "$files" ]] && ${EDITOR:-vi} "${files[@]}"
+  local selected file
+  local -a files=()
+
+  # 在前台运行 fzf, 避免 Zsh 的作业控制暂停读取终端的进程
+  selected=$(fzf --query="${1:-}" --multi --select-1 --exit-0) || return 1
+  [[ -n "$selected" ]] || return 1
+  while IFS= read -r file; do
+    files+=("$file")
+  done <<< "$selected"
+  ${EDITOR:-vi} -- "${files[@]}"
 }
 
 # 搜索进程
