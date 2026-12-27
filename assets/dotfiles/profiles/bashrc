@@ -3,6 +3,9 @@
 set -o ignoreeof
 IGNOREEOF=3
 
+# 允许在交互式命令行中使用 # 注释
+shopt -s interactive_comments
+
 # ignore upper and lowercase when TAB completion
 bind "set completion-ignore-case on"
 
