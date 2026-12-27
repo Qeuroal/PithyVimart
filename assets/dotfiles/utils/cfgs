@@ -21,13 +21,34 @@ vpncfg() {
   cp -i "$target_file" "$dest_path"
 }
 
+# 返回指定 Host 段内首个 HostName 的行号和值, 不跨越 Match 段.
+_pithy_ssh_hostname_entry() {
+  awk -v host="$2" '
+    { sub(/\r$/, "") }
+    $1 ~ /=/ || $2 ~ /^=/ { sub(/[[:blank:]]*=[[:blank:]]*/, " ") }
+    tolower($1) == "match" { found = 0 }
+    tolower($1) == "host" {
+      found = 0
+      for (i = 2; i <= NF && $i !~ /^#/; i++) if ($i == (host "")) found = 1
+    }
+    found && tolower($1) == "hostname" {
+      gsub(/^"|"$/, "", $2)
+      if ($2 != "" && $2 !~ /^#/) print NR, $2
+      exit
+    }
+  ' "$1"
+}
+
 function sshcfgip() {
   local ssh_config="$HOME/.ssh/config"
   local target_hostname="${1:-}" selected_host="${2:-}"
-  local current_hostname temp_file
+  local entry current_hostname temp_file backup_file
 
   if [[ $# -gt 2 ]]; then
     printf 'Usage: sshcfgip [new-ip-or-hostname] [host]\n' >&2
+    return 1
+  elif [[ -L "$ssh_config" ]]; then
+    clprint error "Refusing to modify a symlink: $ssh_config" >&2
     return 1
   elif [[ ! -f "$ssh_config" ]]; then
     clprint error "SSH config not found: $ssh_config" >&2
@@ -46,13 +67,8 @@ function sshcfgip() {
     ) || return
   fi
 
-  current_hostname=$(awk -v host="$selected_host" '
-    tolower($1) == "host" {
-      found = 0
-      for (i = 2; i <= NF; i++) if ($i == host) found = 1
-    }
-    found && tolower($1) == "hostname" { print $2; exit }
-  ' "$ssh_config")
+  entry=$(_pithy_ssh_hostname_entry "$ssh_config" "$selected_host") || return 1
+  current_hostname=${entry#* }
   if [[ -z "$current_hostname" ]]; then
     clprint error "Host not found or has no HostName: $selected_host" >&2
     return 1
@@ -67,35 +83,42 @@ function sshcfgip() {
     fi
   fi
 
+  if [[ "$target_hostname" == *[[:space:]]* || "$target_hostname" == *['"\#&|']* ]]; then
+    clprint error "Expected a single IP address or hostname." >&2
+    return 1
+  fi
+
   if ! IFS= ask_confirmation "Update $selected_host: $current_hostname -> $target_hostname?" yes </dev/tty 2>/dev/tty; then
     clprint info "Cancelled."
     return 0
   fi
 
-  temp_file=$(mktemp "${ssh_config}.tmp.XXXXXX") || return 1
-  if ! awk -v host="$selected_host" -v hostname="$target_hostname" '
-    tolower($1) == "host" {
-      found = 0
-      for (i = 2; i <= NF; i++) if ($i == host) found = 1
-    }
-    found && !updated && tolower($1) == "hostname" {
-      sub($2, hostname)
-      updated = 1
-    }
-    { print }
-    END { if (!updated) exit 1 }
-  ' "$ssh_config" > "$temp_file"; then
-    rm -f "$temp_file"
-    clprint error "Failed to generate the updated SSH config." >&2
+  if [[ -L "$ssh_config" || ! -f "$ssh_config" ]]; then
+    clprint error "SSH config changed while waiting for confirmation." >&2
     return 1
   fi
-
-  cp -p "$ssh_config" "${ssh_config}.bak" && mv "$temp_file" "$ssh_config" || {
-    rm -f "$temp_file"
-    clprint error "Failed to install the updated SSH config." >&2
+  backup_file=$(mktemp "${ssh_config}.bak.XXXXXX") || return 1
+  if ! cp -p "$ssh_config" "$backup_file" ||
+      [[ "$(_pithy_ssh_hostname_entry "$backup_file" "$selected_host")" != "$entry" ]]; then
+    rm -f "$backup_file"
+    clprint error "Could not back up the confirmed SSH entry." >&2
+    return 1
+  fi
+  temp_file=$(mktemp "${ssh_config}.tmp.XXXXXX") || {
+    rm -f "$backup_file"
     return 1
   }
 
-  printf 'Updated %s: %s -> %s (backup: %s.bak)\n' \
-    "$selected_host" "$current_hostname" "$target_hostname" "$ssh_config"
+  # 只改值, 保留缩进、关键字大小写、分隔符、引号和行尾注释.
+  local value_pattern='^([[:blank:]]*[^[:blank:]=]+[[:blank:]=]+"?)[^"[:space:]]+'
+  if ! sed -E "${entry%% *}s|$value_pattern|\\1$target_hostname|" "$backup_file" > "$temp_file" ||
+      [[ -L "$ssh_config" ]] || ! cmp -s "$ssh_config" "$backup_file" ||
+      ! mv "$temp_file" "$ssh_config"; then
+    rm -f "$temp_file"
+    clprint error "Failed to update SSH config. Backup: $backup_file" >&2
+    return 1
+  fi
+
+  printf 'Updated %s: %s -> %s (backup: %s)\n' \
+    "$selected_host" "$current_hostname" "$target_hostname" "$backup_file"
 }

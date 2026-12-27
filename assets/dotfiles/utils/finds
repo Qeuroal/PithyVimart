@@ -28,10 +28,13 @@ function lssshcfg() {
   fi
 
   awk -v host="$selected_host" '
+    { original = $0; sub(/\r$/, "") }
+    $1 ~ /=/ || $2 ~ /^=/ { sub(/[[:blank:]]*=[[:blank:]]*/, " ") }
+    found && tolower($1) == "match" { exit }
     tolower($1) == "host" {
       if (found) exit
-      for (i = 2; i <= NF; i++) if ($i == host) found = 1
+      for (i = 2; i <= NF && $i !~ /^#/; i++) if ($i == (host "")) found = 1
     }
-    found && $0 !~ /^[[:space:]]*#/ { print }
+    found && original !~ /^[[:space:]]*#/ { print original }
   ' "$target_file"
 }

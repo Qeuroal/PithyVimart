@@ -94,6 +94,7 @@ fkill() {
   local process_pid
   local process_line
   local kill_error
+  local failed=0
 
   selected_processes=$(ps -ef | sed 1d | fzf -m --no-preview)
   [[ -z "$selected_processes" ]] && return 0
@@ -115,6 +116,7 @@ fkill() {
     process_pid=$(printf '%s\n' "$process_line" | awk '{print $2}')
 
     if ! kill_error=$(kill "-$signal" "$process_pid" 2>&1); then
+      failed=1
       case "$kill_error" in
         *[Pp]ermission*|*[Nn]ot\ permitted*)
           clprint error "权限不足, 无法终止进程 $process_pid. 请手动执行: sudo kill -$signal $process_pid"
@@ -125,6 +127,7 @@ fkill() {
       esac
     fi
   done <<< "$selected_processes"
+  return "$failed"
 }
 
 # 有参数时直接连接；无参数时从 ~/.ssh/config 选择主机连接
@@ -169,6 +172,7 @@ tt() {
 tks() {
   local sessions
   local session
+  local failed=0
 
   if (( $# > 0 )); then
     sessions=$(printf '%s\n' "$@")
@@ -190,6 +194,8 @@ tks() {
   fi
 
   while IFS= read -r session; do
-    [[ -n "$session" ]] && tmux kill-session -t "$session"
+    [[ -z "$session" ]] && continue
+    tmux kill-session -t "=$session" || failed=1
   done <<< "$sessions"
+  return "$failed"
 }
