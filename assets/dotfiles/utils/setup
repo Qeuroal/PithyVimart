@@ -16,3 +16,9 @@ PITHY_UTILS_PATH="$PITHY_DOTFILES_PATH/utils"
 [[ -r "$PITHY_UTILS_PATH/gits" ]] && source "$PITHY_UTILS_PATH/gits"
 
 unset PITHY_UTILS_PATH
+
+if [[ "$OSTYPE" == linux* && -x "$PITHY_DOTFILES_PATH/bin/sysclean" ]]; then
+  sysclean() {
+    "$PITHY_DOTFILES_PATH/bin/sysclean" "$@"
+  }
+fi

@@ -1,0 +1,499 @@
+#!/usr/bin/python3 -I
+"""Linux 磁盘巡检和用户缓存清理. 用 sysclean --dry-run 预览."""
+
+import argparse
+from collections import defaultdict
+from dataclasses import dataclass
+from functools import cmp_to_key
+import heapq
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+from typing import Union
+import unicodedata
+
+
+HOME = Path.home()
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache")
+DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
+ERRORS = (OSError, ValueError, subprocess.SubprocessError)
+
+
+@dataclass(frozen=True)
+class Target:
+    """只允许预定义的缓存目录和命令. yay 单独按版本选文件."""
+
+    path: Path
+    action: str
+    command: tuple[str, ...] = ()
+
+
+TARGETS = {
+    "yay": Target(CACHE / "yay", "永久删除列出的旧构建包"),
+    "pip": Target(CACHE / "pip", "清空 pip 的 HTTP 和 wheel 缓存",
+                  ("pip", "cache", "purge", "--cache-dir", str(CACHE / "pip"))),
+    "npm": Target(HOME / ".npm/_cacache", "校验 npm 缓存并回收无用条目",
+                  ("npm", "cache", "verify", "--cache", str(HOME / ".npm"), "--logs-max=0")),
+    "go": Target(CACHE / "go-build", "清空 Go 构建缓存",
+                 ("go", "clean", "-cache")),
+}
+
+
+def size(n: float) -> str:
+    """将字节数转换为二进制单位."""
+    for unit in ("B", "KiB", "MiB", "GiB"):
+        if abs(n) < 1024:
+            return f"{n:.2f} {unit}"
+        n /= 1024
+    return f"{n:.2f} TiB"
+
+
+def query(*args: str) -> str:
+    """查询命令失败时保留错误, 避免将未知值显示为零."""
+    return subprocess.run(args, cwd=HOME, check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+
+
+def measure(path: Path) -> Union[int, str]:
+    """返回实际占用字节数, 统计不可用时保留原因."""
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return "未找到"
+    except OSError:
+        return "未知"
+    try:
+        if path.is_symlink():
+            return "软链接, 跳过"
+        output = subprocess.check_output(["du", "-sx", "-B1", "--", path], stderr=subprocess.DEVNULL)
+        return int(output.split(b"\t", 1)[0])
+    except ERRORS:
+        return "未知"
+
+
+def format_usage(value: Union[int, str]) -> str:
+    return size(value) if isinstance(value, int) else value
+
+
+def usage(path: Path) -> str:
+    return format_usage(measure(path))
+
+
+def result_row(name: str, before: Union[int, str], after: Union[int, str]) -> str:
+    """使用未舍入的目录占用算差值, 无法统计时不推测清理量."""
+    change = "变化未知"
+    if isinstance(before, int) and isinstance(after, int):
+        delta = after - before
+        change = "无变化" if not delta else ("增加 " if delta > 0 else "减少 ") + size(abs(delta))
+    start = pad(format_usage(before), 10, right=True)
+    end = pad(format_usage(after), 10, right=True)
+    return f"  {name:<4}  {start} → {end}    {change}"
+
+
+def disk_summary() -> str:
+    disk = shutil.disk_usage(HOME)
+    return f"家目录所在分区: 可用 {size(disk.free)} / {size(disk.total)}"
+
+
+def cells(text: str) -> int:
+    """按终端列宽计算中英文和组合字符的宽度."""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1
+               for c in text if not unicodedata.combining(c))
+
+
+def pad(text: str, width: int, *, right: bool = False) -> str:
+    spaces = " " * (width - cells(text))
+    return spaces + text if right else text + spaces
+
+
+def print_field(prefix: str, text: str, width: int) -> None:
+    """最后一列换行时保持缩进, 优先在单词之间断行."""
+    indent = " " * cells(prefix)
+    room = max(2, width - len(indent))
+    while cells(text) > room:
+        used = split = 0
+        for i, char in enumerate(text):
+            used += cells(char)
+            if used > room:
+                break
+            if char == " ":
+                split = i
+        cut = split or i
+        print(prefix + text[:cut])
+        prefix, text = indent, text[cut:].lstrip()
+    print((prefix + text).rstrip())
+
+
+def display_path(path: Path) -> str:
+    short = "~/" + str(path.relative_to(HOME)) if path.is_relative_to(HOME) else str(path)
+    return repr(short)[1:-1]
+
+
+def print_table(title: str, rows: list[tuple], width: int, path_width: int) -> None:
+    """窄屏将路径和说明移到下一行, 两组表格共用列宽."""
+    if not rows:
+        return
+    heading = f"  {pad(title, 12)}  {pad('目录占用', 10, right=True)}"
+    rule = "  " + "─" * 12 + "  " + "─" * 10
+    path_end = cells(heading) + 2 + path_width
+    inline_path = width >= path_end
+    inline_note = width >= path_end + 20 and any(row[3] for row in rows)
+    if inline_path:
+        heading += "  路径"
+        rule += "  " + "─" * path_width
+    if inline_note:
+        heading = pad(heading, path_end) + "  处理建议"
+        rule += "  " + "─" * min(24, width - path_end - 2)
+    print(f"\n{heading}\n{rule}")
+    for label, amount, path, note in rows:
+        if amount.endswith(" B"):
+            amount += "  "
+        line = f"  {pad(label, 12)}  {pad(amount, 10, right=True)}"
+        if inline_note:
+            print_field(line + "  " + pad(path, path_width) + "  ", note, width)
+        else:
+            print(line + "  " + path if inline_path else line.rstrip())
+            if not inline_path:
+                print_field("    ", path, width)
+            if note:
+                print_field("    ", note, width)
+
+
+def overview() -> int:
+    """展示用户和系统占用. 系统项不加入清理菜单."""
+    width = shutil.get_terminal_size().columns
+    print_field("", disk_summary(), width)
+    active = [(name, usage(t.path), display_path(t.path), "") for name, t in TARGETS.items()]
+    readonly = []
+    checks = [
+        ("Chrome", CACHE / "google-chrome", "仅清理图片和文件缓存"),
+        ("Firefox", CACHE / "mozilla", "在浏览器中清理"),
+        ("uv", CACHE / "uv", "prune 可能移除项目环境"),
+        ("Conda", HOME / ".conda/pkgs", "conda clean --tarballs --dry-run"),
+        ("回收站", DATA / "Trash", "逐项复核"),
+        ("Pacman", Path("/var/cache/pacman/pkg"), "pamac-cleancache.timer"),
+        ("崩溃转储", Path("/var/lib/systemd/coredump"), "coredumpctl list"),
+        ("临时目录", Path("/tmp"), "systemd-tmpfiles"),
+        ("磁盘临时目录", Path("/var/tmp"), "systemd-tmpfiles"),
+        ("Flatpak", Path("/var/lib/flatpak"), "仅统计系统安装"),
+        ("Snap", Path("/var/lib/snapd/snaps"), "仅统计软件包"),
+    ]
+    if os.environ.get("CONDA_EXE"):
+        base = Path(os.environ["CONDA_EXE"]).parent.parent / "pkgs"
+        if base.is_absolute() and base != HOME / ".conda/pkgs":
+            checks.append(("Conda base", base, "共享目录请联系管理员"))
+    for label, path, note in checks:
+        footprint = usage(path)
+        if footprint != "未找到":
+            readonly.append((label, footprint, display_path(path), note))
+    path_width = max(cells(row[2]) for row in active + readonly)
+    print_table("可维护", active, width, path_width)
+    print_table("仅检查", readonly, width, path_width)
+    status = print_system_status(width)
+    print("\n目录占用不等于可释放空间.")
+    return status
+
+
+def print_system_status(width: int) -> int:
+    """不提权查询当前用户可见的日志、孤立包和内核."""
+    def field(label, text):
+        print_field(f"  {pad(label, 12)}  ", text, width)
+
+    failed = False
+    print("\n  系统信息\n  " + "─" * 12)
+    if shutil.which("journalctl"):
+        try:
+            report = query("journalctl", "--disk-usage")
+            amount = re.search(r"(\d+(?:[.,]\d+)?)\s*([KMGT](?:i?B)?|B)\b", report)
+            if amount:
+                unit = amount[2][0]
+                report = amount[1] + " " + ("B" if unit == "B" else unit + "iB")
+            field("系统日志", report)
+        except ERRORS as exc:
+            failed = True
+            field("系统日志", f"未知 ({exc})")
+    field("运行内核", os.uname().release)
+    if shutil.which("mhwd-kernel"):
+        try:
+            report = re.sub(r"\x1b\[[0-9;]*m", "", query("mhwd-kernel", "-li"))
+            kernels = re.findall(r"^[ \t]*\*[ \t]+(\S+)", report, re.MULTILINE)
+            field("已装内核", "  ".join(kernels) or " ".join(report.split()))
+        except ERRORS as exc:
+            failed = True
+            field("已装内核", f"未知 ({exc})")
+    field("系统快照", "在 Timeshift 中查看")
+    if shutil.which("pacman"):
+        try:
+            result = subprocess.run(["pacman", "-Qdtq"], capture_output=True, text=True)
+            packages = result.stdout.split()
+            if result.returncode in (0, 1) and not result.stderr.strip() and not packages:
+                field("孤立包", "无")
+            else:
+                result.check_returncode()
+                field(f"孤立包 ({len(packages)})", " ".join(packages))
+        except ERRORS as exc:
+            failed = True
+            detail = exc.stderr if isinstance(exc, subprocess.CalledProcessError) else None
+            field("孤立包", "未知 " + (" ".join(detail.split()) if detail else str(exc)))
+    return int(failed)
+
+
+def show_large(path: Path) -> int:
+    """只看指定文件系统, 不跟随软链接. 文件按占用的块数排序."""
+    device = path.stat().st_dev
+    if not path.is_dir():
+        raise ValueError("需要目录")
+
+    failed = False
+    directories = []
+
+    def report_error(error):
+        nonlocal failed
+        failed = True
+        print(error, file=sys.stderr)
+
+    def files():
+        for root, dirs, names in os.walk(path, onerror=report_error):
+            for name in dirs + names:
+                item = Path(root) / name
+                try:
+                    info = item.lstat()
+                except OSError as exc:
+                    report_error(exc)
+                    if name in dirs:
+                        dirs.remove(name)
+                    continue
+                if stat.S_ISDIR(info.st_mode):
+                    if info.st_dev != device and name in dirs:
+                        dirs.remove(name)
+                    elif info.st_dev == device and item.parent == path:
+                        directories.append(item)
+                elif stat.S_ISREG(info.st_mode) and info.st_dev == device:
+                    yield info.st_blocks * 512, item
+
+    print(f"{str(path)!r} 最大的 20 个文件 (只读)")
+    for count, item in heapq.nlargest(20, files()):
+        print(f"{size(count):>12}  {str(item)!r}")
+    print("一级目录 (只读)")
+    for item in sorted(directories):
+        amount = measure(item)
+        if not isinstance(amount, int):
+            report_error(f"无法统计 {str(item)!r}: {amount}")
+        print(f"{format_usage(amount):>12}  {str(item)!r}")
+    if failed:
+        print("扫描结果不完整, 仅显示已读取的文件和目录.", file=sys.stderr)
+    return int(failed)
+
+
+def identity(path: Path) -> tuple:
+    """拒绝家目录以外的路径、软链接以及不属于本用户的目标."""
+    info = path.lstat()
+    if (
+        not path.is_relative_to(HOME) or HOME == Path("/") or path == HOME
+        or path.resolve(strict=True) != path or info.st_uid != os.getuid()
+    ):
+        raise ValueError(f"非本人家目录下的普通路径: {str(path)!r}")
+    return info.st_dev, info.st_ino, info.st_ctime_ns, info.st_size
+
+
+def check_cache(path: Path) -> tuple:
+    """外部清理工具可能从缓存子目录开始遍历, 也要防止重定向这些目录."""
+    stamp = identity(path)
+    for root, dirs, files in os.walk(path, onerror=raise_walk_error):
+        for name in dirs + files:
+            item = Path(root) / name
+            info = item.lstat()
+            if stat.S_ISLNK(info.st_mode) or info.st_dev != stamp[0]:
+                raise ValueError(f"跳过含软链接或跨设备挂载点的缓存: {str(item)!r}")
+    return stamp
+
+
+def raise_walk_error(error: OSError) -> None:
+    raise error
+
+
+def compare(left: str, right: str) -> int:
+    """按 Arch 的 epoch、版本和打包版本比较."""
+    return int(query("vercmp", left, right))
+
+
+def old_packages(root: Path) -> dict[Path, tuple]:
+    """只认可已安装包的同名归档. 同一版本的不同副本一起保留."""
+    installed = dict(line.split() for line in query("pacman", "-Q").splitlines())
+    groups = defaultdict(lambda: defaultdict(dict))
+    for folder in root.iterdir():
+        if folder.is_symlink() or not folder.is_dir():
+            continue
+        for path in folder.glob("*.pkg.tar.*"):
+            if not re.fullmatch(r"[\w.+:@-]+\.pkg\.tar\.(zst|xz|gz)", path.name):
+                continue
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                continue
+            stamp = identity(path)
+            name, version = query("pacman", "-Qp", str(path)).split()
+            prefix = f"{name}-{version}-"
+            if not path.name.startswith(prefix) or name not in installed:
+                continue
+            if compare(version, installed[name]) < 0:
+                groups[name][version][path] = stamp
+    candidates = {}
+    for versions in groups.values():
+        newest = max(versions, key=cmp_to_key(compare))
+        for version, entries in versions.items():
+            if compare(version, newest) < 0:
+                candidates.update(entries)
+    return candidates
+
+
+def preview(name: str, target: Target, dry_run: bool, before: Union[int, str]) -> dict[Path, tuple]:
+    """展示目录和影响范围. 预览模式额外显示命令."""
+    path = target.path
+    print(f"\n{name} 缓存目录: {display_path(path)} ({format_usage(before)})")
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        print("  无缓存目录, 跳过.")
+        return {}
+    if not stat.S_ISDIR(info.st_mode):
+        raise ValueError("目标不是普通目录")
+    if name == "yay":
+        identity(path)
+        candidates = old_packages(path)
+        if not candidates:
+            print("没有可清理的旧构建包.")
+            return {}
+        print("保留已装版本、最近一个旧版和源文件.")
+        for item in sorted(candidates):
+            print(f"  {size(candidates[item][-1]):>12}  {display_path(item.relative_to(path))}")
+        print(f"  共 {len(candidates)} 个旧包, 文件大小合计 {size(sum(s[-1] for s in candidates.values()))}")
+        return candidates
+    if not shutil.which(target.command[0]):
+        raise ValueError(f"缺少命令 {target.command[0]}")
+    if name == "pip":
+        print("多个环境可能共用此缓存, 下次安装可能需要重新下载.")
+    if dry_run:
+        prefix = f"GOCACHE={shlex.quote(str(path))} " if name == "go" else ""
+        suffix = " --logs-dir '<临时目录>'" if name == "npm" else ""
+        print(f"  {target.action}\n  {prefix}{shlex.join(target.command)}{suffix}")
+    return {path: check_cache(path)}
+
+
+def clean(name: str, target: Target, confirmed: dict) -> None:
+    """确认后再次检查范围. 外部工具均使用参数列表, 不执行 shell 字符串."""
+    if name == "yay":
+        identity(target.path)
+        if old_packages(target.path) != confirmed:
+            raise ValueError("候选清单已变化, 请重新预览")
+        for item, stamp in confirmed.items():
+            if identity(item) != stamp:
+                raise ValueError(f"文件已改变: {str(item)!r}")
+            item.unlink()
+        return
+    if check_cache(target.path) != confirmed[target.path]:
+        raise ValueError("目录已变化, 请重新预览")
+    if name == "npm":
+        # logs-max=0 仍会清理旧日志, 必须同时覆盖默认及自定义的日志目录.
+        with tempfile.TemporaryDirectory(prefix="sysclean-npm-") as logs:
+            command = [*target.command, "--logs-dir", logs]
+            subprocess.run(command, cwd=HOME, stdin=subprocess.DEVNULL, check=True)
+        return
+    env = os.environ.copy()
+    if name == "go":
+        env["GOCACHE"] = str(target.path)
+        env["GOFLAGS"] = ""
+        env["GOENV"] = "off"
+    subprocess.run(target.command, cwd=HOME, env=env, stdin=subprocess.DEVNULL, check=True)
+
+
+def select_targets() -> list[str]:
+    """fzf 只返回固定条目. 不继承用户的预览、自动选择和快捷键命令."""
+    rows = {"list                 系统巡检 (只读)": "list"}
+    for name, target in TARGETS.items():
+        rows[f"{name:<6} {pad(usage(target.path), 12, right=True)}  {target.action}"] = name
+    if not shutil.which("fzf"):
+        print(disk_summary())
+        print(*rows, sep="\n")
+        return input(":: 选择项目 (空格分隔): ").split()
+    env = os.environ.copy()
+    env.pop("FZF_DEFAULT_OPTS_FILE", None)
+    env.pop("FZF_DEFAULT_OPTS", None)
+    result = subprocess.run(
+        ["fzf", "--multi", "--layout=reverse", "--height=60%", "--prompt=sysclean> ",
+         f"--header={disk_summary()}\nTab 多选 | Enter 预览 | Esc 取消"],
+        env=env, input="\n".join(rows) + "\n", text=True, stdout=subprocess.PIPE,
+    )
+    if result.returncode in (1, 130):
+        return []
+    result.check_returncode()
+    return [rows[row] for row in result.stdout.splitlines() if row in rows]
+
+
+def process(names: list[str], dry_run: bool) -> int:
+    """逐项确认并汇总成功项的目录占用变化."""
+    failed = []
+    completed = []
+    for name in names:
+        target = TARGETS[name]
+        try:
+            before = measure(target.path)
+            confirmed = preview(name, target, dry_run, before)
+            if dry_run or not confirmed:
+                continue
+            if input(f":: {target.action}? [y/N] ").strip().lower() not in ("y", "yes"):
+                continue
+            clean(name, target, confirmed)
+            completed.append(result_row(name, before, measure(target.path)))
+        except ERRORS as exc:
+            print(f"[{name}] 失败 {str(target.path)!r}: {exc}", file=sys.stderr)
+            failed.append(name)
+    if completed:
+        print("\n:: 清理完成", *completed, sep="\n")
+    if failed:
+        print("失败:", ", ".join(failed), file=sys.stderr)
+    return int(bool(failed))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, allow_abbrev=False,
+        epilog="无参数时打开菜单. 清理需要交互终端, 输入 y 确认, 回车跳过.",
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--list", action="store_true", help="只读巡检系统与用户缓存")
+    mode.add_argument("--dry-run", action="store_true", help="仅预览, 默认列出全部可维护项")
+    mode.add_argument("--large", nargs="?", const=HOME, type=Path, metavar="DIR", help="只读分析大文件, 默认家目录")
+    parser.add_argument("targets", nargs="*", metavar="项目", help="可多选: " + ", ".join(TARGETS))
+    args = parser.parse_args()
+    interactive = sys.stdin.isatty() and sys.stdout.isatty()
+    if args.targets and (args.list or args.large):
+        parser.error("--list 和 --large 不接受清理项目")
+    if args.large:
+        return show_large(args.large.expanduser().resolve(strict=True))
+    if args.list or (not args.targets and not args.dry_run and not interactive):
+        return overview()
+    if not args.dry_run and (not interactive or os.geteuid() == 0):
+        parser.error("清理需要普通用户的交互终端, 可改用 --dry-run")
+    names = args.targets or (list(TARGETS) if args.dry_run else select_targets())
+    overview_status = 0
+    if not args.targets and "list" in names:
+        overview_status = overview()
+        names = [name for name in names if name != "list"]
+    if any(name not in TARGETS for name in names):
+        parser.error("未知项目, 可选: " + ", ".join(TARGETS))
+    cleanup_status = process(list(dict.fromkeys(names)), args.dry_run) if names else 0
+    return max(overview_status, cleanup_status)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (EOFError, KeyboardInterrupt):
+        sys.exit("\n已中止.")
+    except ERRORS as error:
+        sys.exit(f"sysclean: {error}")

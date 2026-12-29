@@ -30,6 +30,43 @@ flowchart TB
 > [!TIP]
 > Make 命令的缩写见 [Makefile 的目标列表](../../Makefile:5).
 
+### Linux 磁盘巡检和清理
+
+加载上述 dotfiles 后, 新开的 Bash 和 Zsh 交互终端可直接使用 `sysclean`. 也可以从仓库根目录执行
+`./assets/dotfiles/bin/sysclean --list`. 使用系统的 `/usr/bin/python3` (3.9+) 和 GNU `du`, 无需安装 Python 包.
+
+| 命令 | 用途 |
+|---|---|
+| `sysclean --list` | 只读查看磁盘、缓存、临时文件、日志、崩溃转储、孤立包和内核等 |
+| `sysclean --large [目录]` | 只读列出占用最大的 20 个文件和一级目录大小, 默认扫描家目录 |
+| `sysclean --dry-run` | 预览所有可维护项. 可加项目名缩小范围, 例如 `sysclean --dry-run yay pip` |
+| `sysclean` | 用 fzf 选择项目, Tab 多选, Enter 查看, Esc 退出. 无 fzf 时输入项目名 |
+| `sysclean yay pip` | 逐项询问 `[y/N]`, 输入 `y` 或 `yes` 确认, 回车跳过 |
+| `sysclean --help` | 查看选项和项目名 |
+
+清理仅限下列目录. `$XDG_CACHE_HOME` 未设置时使用 `~/.cache`. 工具会显式指定缓存路径,
+不会自动追踪各包管理器的其他自定义目录. 不要在安装、更新或构建期间清理.
+
+| 项目 | 路径 | 确认后的操作 |
+|---|---|---|
+| `yay` | `$XDG_CACHE_HOME/yay` | 用 `pacman` 和 `vercmp` 核对已安装包的版本. 永久删除清单内的旧构建包, 保留当前版本、较新版本和最近一个旧版 |
+| `pip` | `$XDG_CACHE_HOME/pip` | `pip cache purge` 清空 HTTP 和 wheel 缓存, 共用缓存的环境可能需要重新下载或构建 |
+| `npm` | `~/.npm/_cacache` | `npm cache verify` 校验并回收无用内容, 使用独立的临时日志目录 |
+| `go` | `$XDG_CACHE_HOME/go-build` | `go clean -cache` 清理构建缓存, 保留下载的模块 |
+
+yay 只检查软件包子目录中的 `.pkg.tar.zst`、`.pkg.tar.xz` 和 `.pkg.tar.gz`. 不删除源文件、未安装包或链接.
+其他三项在交互时展示目录和具体操作, 用 `--dry-run` 查看完整命令.
+npm 预览中的 `<临时目录>` 是占位符. 确认后才创建目录, 命令成功或失败后均移除, 避免清理已有日志.
+完成后逐项显示清理前后的目录占用及差值. 差值按字节计算, 不代表分区即时释放的空间. 统计失败时显示变化未知.
+操作不可撤销. 需要离线安装或回退到更早版本时, 请跳过对应项目.
+
+清理要求普通用户和交互终端. 不自动提权, 不卸载软件包. 浏览器、Conda、uv、回收站和系统目录只报告占用或处理建议,
+快照留给 Timeshift 管理. 某一项失败时, 其余独立项继续处理, 最后返回非零.
+巡检时缺少可选命令会跳过, 查不到孤立包也属正常. 已安装的查询命令执行失败时, 混选的清理项仍会逐项询问.
+`--large` 遇到目录遍历、文件属性读取或一级目录统计失败时, 保留已读结果, 提示扫描不完整并返回非零.
+
+从仓库根目录运行 `/usr/bin/python3 -IB tests/test_sysclean.py -v` 可在临时 HOME 下使用模拟命令执行隔离测试.
+
 ## Windows
 
 ### 配置别名
