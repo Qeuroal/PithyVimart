@@ -167,6 +167,95 @@ export LC_CTYPE=C.UTF-8
 
 再次运行 `locale charmap`，预期输出 `UTF-8`。如果提示符恢复正常，把上面这行加入 `~/.zshenv`，让新开的 Zsh 会话也生效。若已设置 `LC_ALL`，它会优先于 `LC_CTYPE`。
 
+## nvim-treesitter 安装解析器失败, 提示 `GLIBC_x.y not found`
+
+多个语言解析器在 `tree-sitter build` 阶段失败, 并出现类似报错:
+
+```text
+[nvim-treesitter/install/bash] error: Error during "tree-sitter build":
+tree-sitter: /lib/aarch64-linux-gnu/libc.so.6: version `GLIBC_2.39' not found (required by tree-sitter)
+```
+
+如果报错末尾是 `required by tree-sitter`, 先检查各语言共用的 Tree-sitter CLI. 同一版本的 CLI 在不同环境中编译, 对 glibc 的要求可能不同. 例如, 在 glibc 2.35 的 ARM64 主机上, Mason 安装的 0.26.8 要求 glibc 2.39, 换用 conda-forge 的同版本构建后即可运行. 无需替换系统 glibc.
+
+### 确认 Neovim 实际使用的程序
+
+在 Neovim 中执行以下命令. Mason 可能改变 Neovim 内的 PATH, 因此终端里的 `tree-sitter` 可能是另一个程序.
+
+```vim
+:echo exepath('tree-sitter')
+```
+
+如果路径为空, 先检查 CLI 是否已安装并位于 Neovim 的 PATH 中. 如果有路径, 记录软链接指向的真实文件, 再直接运行该程序, 避免 Shell 初始化脚本改变 PATH.
+
+```vim
+:echo resolve(exepath('tree-sitter'))
+:lua vim.print(vim.system({ vim.fn.exepath('tree-sitter'), '--version' }, { text = true }):wait())
+```
+
+如果 `stderr` 中出现相同的 glibc 报错, 在终端中检查架构和系统 glibc 版本. 否则先用 `:TSLog` 确认失败的命令, 不要直接替换文件.
+
+```bash
+uname -m
+getconf GNU_LIBC_VERSION
+```
+
+### 使用兼容的 CLI 重新安装解析器
+
+选择符合 [nvim-treesitter 版本要求](https://github.com/nvim-treesitter/nvim-treesitter#requirements) 且能在当前系统运行的构建. 如果已安装 Conda, 可在独立环境中安装 [conda-forge 的 tree-sitter-cli](https://anaconda.org/conda-forge/tree-sitter-cli), 由 Conda 匹配当前平台. 下面以 0.26.8 为例, 按需调整版本.
+
+```bash
+env_dir="$HOME/.local/opt/treesitter-cli-env"
+if [[ ! -e "$env_dir" && ! -L "$env_dir" ]]; then
+  conda create --prefix "$env_dir" --override-channels -c conda-forge tree-sitter-cli=0.26.8
+fi
+"$env_dir/bin/tree-sitter" --version
+```
+
+目标目录已存在时, 上述命令只检查现有 CLI. 如果程序缺失或版本不符合要求, 请换用新目录并同步修改后续路径, 保留原环境.
+
+在当前 Neovim 会话中临时将兼容版本的目录放到 PATH 最前面.
+
+```vim
+:lua vim.env.PATH = vim.fn.expand('~/.local/opt/treesitter-cli-env/bin') .. ':' .. vim.env.PATH
+```
+
+重复上面的 `exepath()` 和 `vim.system()` 检查. 确认路径指向新环境、`code` 为 `0` 且 `stdout` 显示预期版本后, 按实际安装状态选择命令, 将示例语言名换成失败的解析器名称.
+
+- 尚未安装的解析器使用 `:TSInstall bash typescript markdown_inline`.
+- 已安装但需要重新构建的解析器使用 `:TSInstall! bash`. 不加 `!` 会跳过已安装的解析器.
+
+等待安装结束, 在重启前用 `:TSLog` 确认本次构建成功. 仅检查加载结果可能误把旧解析器当作新构建的版本. 重启 Neovim 后按实际语言修改列表, 检查每项是否返回 `true`.
+
+```vim
+:lua for _, lang in ipairs({ 'bash', 'typescript', 'markdown_inline' }) do print(lang, vim.treesitter.language.add(lang)) end
+```
+
+上述 PATH 修改仅对当前会话有效. 今后安装或更新解析器时, 如果仍遇到同样的错误, 可以重复临时切换步骤.
+
+### 可选操作: 备份并替换 Mason 管理的 CLI
+
+仅当 `resolve(exepath('tree-sitter'))` 指向 Mason 的 `packages/tree-sitter-cli/` 目录, 且兼容构建可以独立运行时使用. 关闭 Neovim, 将下方 `bin` 改为临时切换 PATH **之前**记录的真实文件路径. 不要填写入口软链接或系统程序路径.
+
+```bash
+bin="/实际路径/mason/packages/tree-sitter-cli/实际文件名"
+cli="$HOME/.local/opt/treesitter-cli-env/bin/tree-sitter"
+[[ -f "$bin" && ! -L "$bin" && ! -e "$bin.orig" && ! -L "$bin.orig" ]] &&
+  "$cli" --version &&
+  cp -p "$bin" "$bin.orig" &&
+  install -m 755 "$cli" "$bin" &&
+  "$bin" --version
+```
+
+如果已有 `.orig` 备份, 上述命令会跳过替换. 替换后重新打开 Neovim, 重复上面的 `exepath()` 和 `vim.system()` 检查. 如果复制后无法运行, 在同一终端中恢复原文件:
+
+```bash
+cp -p "$bin.orig" "$bin"
+```
+
+> [!NOTE]
+> Mason 更新或重装 `tree-sitter-cli` 时可能覆盖替换后的程序或移除包目录内的备份. 需要长期保留备份时, 请另存到 Mason 目录之外.
+
 # macOS
 
 - macOS 上的 Option(Alt)快捷键不生效
