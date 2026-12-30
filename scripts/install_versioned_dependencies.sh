@@ -58,15 +58,36 @@ function install_local_dependencies() {
 }
 
 function installed_tool_meets_minimum() {
-  local tool=$1 minimum=$2 executable version
+  local tool=$1 minimum=$2 executable version status=2
+  local path="$HOME/.local/bin/$tool"
   shift 2
-  if [[ "$tool" == node ]] && ! command -v npm >/dev/null 2>&1; then
-    return 1
-  fi
   for executable in "$tool" "$@"; do
     version=$(tool_version "$executable" 2>/dev/null) || continue
-    tool_version_at_least "$version" "$minimum" && return 0
+    tool_version_at_least "$version" "$minimum" || {
+      status=$?
+      continue
+    }
+    if [[ "$tool" == node ]] && ! command -v npm >/dev/null 2>&1; then
+      if local_tool_installed "$tool"; then
+        clprint error "Node.js requires npm. Install npm or add it to PATH. Keeping $path."
+      fi
+      return 1
+    fi
+    return 0
   done
+  local_tool_installed "$tool" || return 1
+  if (( status == 1 )); then
+    local name=$tool
+    case "$tool" in
+      nvim) name=Neovim ;;
+      rg) name=ripgrep ;;
+      node) name=Node.js ;;
+    esac
+    clprint error "$name $version does not meet the minimum requirement (>= $minimum). Keeping $path."
+    clprint info 'Run `make update_deps` to upgrade it.'
+  else
+    clprint error "Cannot verify the version of $path (requires >= $minimum). Check \`$path --version\`."
+  fi
   return 1
 }
 
@@ -125,7 +146,6 @@ function install_versioned_dependencies() {
 
     if ! installed_tool_meets_minimum "$tool" "$minimum" "${aliases[@]}"; then
       if local_tool_installed "$tool"; then
-        clprint error "Existing $prefix/bin/$tool does not meet the requirements. Skipping reinstallation."
         failed=1
         continue
       fi

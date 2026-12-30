@@ -73,7 +73,7 @@
 - 第一组安装 jq、Neovim、ripgrep、fd 和 Node.js (含 npm). 第二组可选安装 fzf 和 lazygit, 下载时缺少 jq 会一并安装.
 - 下载需要 curl, 解压需要 tar 和 gzip. jq 支持 x86_64 和 ARM64. 不编译源码, 不安装其余系统依赖.
 - 再次运行 `make build LOCAL=1` 或普通 `make build` 都会检查 `~/.local/bin`, 已安装的工具不会重复安装.
-  若本地版本不满足下述要求, 脚本会报错并保留原文件. 普通模式仍会处理其余系统依赖.
+  若本地版本过低, 脚本会保留原文件, 显示当前版本和最低要求, 并提示运行 `make update_deps`. 普通模式仍会处理其余系统依赖.
 
 普通 `make build` 的依赖清单如下.
 
