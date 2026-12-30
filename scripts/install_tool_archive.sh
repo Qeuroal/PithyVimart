@@ -21,10 +21,11 @@ function tool_version() {
 
 function tool_version_at_least() {
   local version=$1 minimum=$2
-  [[ "$version" =~ ^[0-9]+([.][0-9]+)*([-+][[:alnum:].-]+)?$ ]] || return 1
+  [[ "$version" =~ ^[0-9]+([.][0-9]+)*(-[[:alnum:].-]+)?([+][[:alnum:].-]+)?$ ]] || return 1
+  version=${version%%+*}
   awk -v version="$version" -v minimum="$minimum" 'BEGIN {
     count = split(minimum, required, ".")
-    split(version, release, /[-+]/)
+    split(version, release, /-/)
     parts = split(release[1], actual, ".")
     if (parts > count) count = parts
     for (i = 1; i <= count; i++) {
