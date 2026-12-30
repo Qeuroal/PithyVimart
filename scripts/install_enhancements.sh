@@ -202,7 +202,6 @@ function install_enhancements() {
 
   for index in "${!pending_tools[@]}"; do
     tool="${pending_tools[index]}"
-    enhancement_installed "$tool" && continue
     if [[ -z "$prefix" ]]; then
       IFS= read_prompt "Manual installation prefix [$HOME/.local]: " prefix || return 0
       case "$prefix" in

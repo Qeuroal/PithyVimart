@@ -134,7 +134,7 @@ function install_versioned_dependencies() {
           clprint warning "Could not install a compatible $tool through $manager."
         hash -r
       fi
-      if ! installed_tool_meets_minimum "$tool" "$minimum" "${aliases[@]}"; then
+      if [[ "$manager" == local ]] || ! installed_tool_meets_minimum "$tool" "$minimum" "${aliases[@]}"; then
         proxy_mode=--noproxy
         [[ "$tool" == node ]] && proxy_mode=--proxy
         clprint info "API$proxy_mode: Downloading the official $tool archive (requires >= $minimum)."

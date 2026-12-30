@@ -230,14 +230,15 @@ function install_local_payload() {
 function upgrade_local_tmux() (
   local executable=$1 prefix=$2 stage=$3
   local bin="$prefix/bin" destination="$prefix/opt/tmux"
-  local target="$bin/tmux" backup="$destination/tmux.bak" identity resolved opt_path temp
-  local stat_args=(-c '%d:%i:%Z')
-  [[ "$(uname -s)" == Darwin ]] && stat_args=(-f '%d:%i:%c')
+  local target="$bin/tmux" backup="$destination/tmux.bak" entry_link="" opt_path temp
   opt_path=$(local_opt_path "$prefix") || return 1
+  if [[ -L "$bin/tmux" ]]; then
+    entry_link=$(readlink "$bin/tmux") || return 1
+  fi
   if [[ -e "$destination" || -L "$destination" ]]; then
     target="$destination/tmux"
-    if [[ -L "$destination" || -L "$target" || ! -L "$bin/tmux" || ! "$bin/tmux" -ef "$target" ||
-          "$(readlink "$bin/tmux")" != "$opt_path/tmux/tmux" ]]; then
+    if [[ -L "$destination" || -L "$target" || ! "$bin/tmux" -ef "$target" ||
+          "$entry_link" != "$opt_path/tmux/tmux" ]]; then
       clprint error "Conflicting tmux installation at $destination." >&2
       return 1
     fi
@@ -247,13 +248,11 @@ function upgrade_local_tmux() (
     clprint error "Cannot safely replace $target. Check $bin/tmux.bak and $backup." >&2
     return 1
   fi
-  identity=$(stat "${stat_args[@]}" ./tmux "$bin/tmux") || return 1
-  resolved=$(stat -L "${stat_args[@]}" ./tmux "$prefix/opt" "$executable") || return 1
   ask_confirmation "Back up $target to $backup and replace it?" || return 2
   if [[ ! . -ef "${target%/*}" || ! ./tmux -ef "$bin/tmux" || ! -f ./tmux || ! -x ./tmux ||
-        -e "$backup" || -L "$backup" || -e "$bin/tmux.bak" || -L "$bin/tmux.bak" ||
-        "$(stat "${stat_args[@]}" ./tmux "$bin/tmux")" != "$identity" ||
-        "$(stat -L "${stat_args[@]}" ./tmux "$prefix/opt" "$executable")" != "$resolved" ]]; then
+        ( "$target" == "$destination/tmux" && ( -L "$destination" || -L ./tmux ) ) ||
+        "$(readlink "$bin/tmux" 2>/dev/null)" != "$entry_link" ||
+        -e "$backup" || -L "$backup" || -e "$bin/tmux.bak" || -L "$bin/tmux.bak" ]]; then
     clprint error "Target or backup changed during confirmation. Skipping $target." >&2
     return 1
   fi
