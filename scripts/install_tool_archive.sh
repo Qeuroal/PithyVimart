@@ -37,6 +37,13 @@ function tool_version_at_least() {
   }'
 }
 
+TMUX_MINIMUM=3.8
+
+function tmux_is_compatible() {
+  local version
+  version=$(tool_version "$1" 2>/dev/null) && tool_version_at_least "$version" "$TMUX_MINIMUM"
+}
+
 function download_tool_archive() (
   local tool=$1 downloads=$2 extension=$3 replace_archive=$4 automatic=$5
   local repo stage download_status pattern="[.]${extension//./[.]}$"

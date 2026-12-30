@@ -101,6 +101,8 @@
 
 如果只想安装到用户目录, 运行 `make enhance LOCAL=1`. 该模式跳过系统包管理器和 sudo 检查, 支持上述工具中除 Go 外的 10 个工具. 安装目录默认为 `~/.local`, 可在提示时更改.
 
+项目的 tmux 配置要求 3.8 及以上版本. 缺少 tmux 或版本过低时, 在仓库根目录运行 `make enhance`. 能解析配置的旧版服务会跳过项目配置并在状态栏提示更新. 部分早期版本可能在显示提示前报语法错误, 此时也可直接运行 `make enhance`. 升级后请在新服务中使用配置.
+
 两种模式都复用 tmux 3.8 及以上版本 (包括 3.8a). 已装版本过低时直接从 [tmux/tmux-builds](https://github.com/tmux/tmux-builds/releases/latest) 下载匹配平台的稳定版.
 未安装时, 默认模式优先使用系统包管理器. APT 候选低于 3.8、没有候选或安装后版本不达标时改用下载.
 tmux 下载使用 curl、jq 和 tar, 不复用旧压缩包. 验证版本后安装到所选目录的 `opt/tmux/tmux`, 通过 `bin/tmux` 软链接调用.

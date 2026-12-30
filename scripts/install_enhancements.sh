@@ -3,13 +3,6 @@
 source "${PWD}/scripts/shared_function.sh" || exit 1
 source "${PWD}/scripts/install_tool_archive.sh"
 
-TMUX_MINIMUM=3.8
-
-function tmux_is_compatible() {
-  local version
-  version=$(tool_version "$1" 2>/dev/null) && tool_version_at_least "$version" "$TMUX_MINIMUM"
-}
-
 function package_available() {
   local manager=$1 package=$2 policy candidate
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 source ${PWD}/scripts/prints.sh
+source "$PWD/scripts/install_tool_archive.sh" || exit 1
 
 PITHY_CONFIG_PATH="$HOME/.config/pithy_configs"
 
@@ -174,6 +175,13 @@ function configure_shell() {
 function main() {
   import_configure "$HOME/.gitconfig" "# PITHY: import gitconfig" "preimport_gitconfig"
   import_configure "$HOME/.ssh/config" "# PITHY: import sshconfig" "preimport_sshconfig"
+  if ! tmux_is_compatible tmux; then
+    if tmux_is_compatible "$HOME/.local/bin/tmux"; then
+      clprint warning 'Use the local tmux with: export PATH="$HOME/.local/bin:$PATH"'
+    else
+      clprint warning "The tmux config requires tmux $TMUX_MINIMUM+. Run \`make enhance\` to install or update it."
+    fi
+  fi
   import_configure "$HOME/.tmux.conf" "# PITHY: import tmux.conf" "import_tmux_conf"
 
   link_dotfiles || return
