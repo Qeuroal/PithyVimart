@@ -44,10 +44,9 @@ function tmux_is_compatible() {
   version=$(tool_version "$1" 2>/dev/null) && tool_version_at_least "$version" "$TMUX_MINIMUM"
 }
 
-function download_tool_archive() (
-  local tool=$1 downloads=$2 extension=$3 replace_archive=$4 automatic=$5
-  local repo stage download_status pattern="[.]${extension//./[.]}$"
-  local output="$downloads/$tool.$extension"
+function github_tool_release() {
+  local tool=$1 extension=$2 output=$3 automatic=$4 repo
+  local pattern="[.]${extension//./[.]}$"
   case "$tool" in
     yazi) repo=sxyazi/yazi ;;
     dust) repo=bootandy/dust ;;
@@ -75,22 +74,29 @@ function download_tool_archive() (
       repo=sharkdp/fd
       pattern="^fd-.*$pattern"
       ;;
-    node) ;;
+    jq) repo=jqlang/jq; pattern="^jq-(linux|macos)-(amd64|arm64)$" ;;
     *) return 1 ;;
   esac
+  GHDL_AUTO="$automatic" GHDL_NATIVE_ONLY=1 gdl "$repo" "$pattern" "$output" || {
+    local status=$?
+    if (( status == 75 )); then
+      clprint info "Latest release: https://github.com/$repo/releases/latest" >&2
+    fi
+    return "$status"
+  }
+}
+
+function download_tool_archive() (
+  local tool=$1 downloads=$2 extension=$3 replace_archive=$4 automatic=$5
+  local stage
+  local output="$downloads/$tool.$extension"
   mkdir -p "$downloads" || return 1
   stage=$(mktemp -d "$downloads/.$tool.XXXXXX") || return 1
   trap 'rm -rf -- "$stage"' EXIT
   if [[ "$tool" == node ]]; then
     download_node_archive "$stage/$tool.$extension" >&2 || return 1
-  elif GHDL_AUTO="$automatic" GHDL_NATIVE_ONLY=1 gdl "$repo" "$pattern" "$stage/$tool.$extension" >&2; then
-    :
   else
-    download_status=$?
-    if (( download_status == 75 )); then
-      clprint info "Latest release: https://github.com/$repo/releases/latest" >&2
-    fi
-    return "$download_status"
+    github_tool_release "$tool" "$extension" "$stage/$tool.$extension" "$automatic" >&2 || return $?
   fi
   if [[ "$replace_archive" == *."$extension" && -f "$replace_archive" && ! -L "$replace_archive" ]]; then
     output="$replace_archive"
@@ -107,23 +113,38 @@ function download_tool_archive() (
 
 function download_node_archive() {
   local output=$1 system arch sums checksum filename actual
-  local base=https://nodejs.org/dist/latest-v22.x
+  local base="https://nodejs.org/dist/${2:-latest-v22.x}"
   case "$(uname -s)" in
     Darwin) system=darwin ;;
     Linux) system=linux ;;
-    *) return 1 ;;
+    *) [[ -n "$output" ]] || return 3; return 1 ;;
   esac
   case "$(uname -m)" in
     x86_64) arch=x64 ;;
     aarch64|arm64) arch=arm64 ;;
-    *) clprint error "No configured Node.js archive for $(uname -m)."; return 1 ;;
+    *)
+      [[ -n "$output" ]] || return 3
+      clprint error "No configured Node.js archive for $(uname -m)."
+      return 1
+      ;;
   esac
   sums=$(curl -fsSL "$base/SHASUMS256.txt") || return 1
   read -r checksum filename <<< "$(awk -v platform="$system-$arch" '
-    $2 ~ ("^node-v22[.][0-9]+[.][0-9]+-" platform "[.]tar[.]gz$") { print $1, $2; exit }
+    $2 ~ ("^node-v[0-9]+[.][0-9]+[.][0-9]+-" platform "[.]tar[.]gz$") { print $1, $2; exit }
   ' <<< "$sums")"
+  if [[ -z "$output" && -z "$filename" ]]; then
+    # A missing platform is only a skip when the response is a valid Node release manifest.
+    awk 'NF != 2 || length($1) != 64 || $1 !~ /^[a-f0-9]+$/ {exit 1}
+      $2 ~ /^node-v[0-9]+[.][0-9]+[.][0-9]+-/ {valid=1}
+      END {if (!valid) exit 1}' <<< "$sums" || return 1
+    return 3
+  fi
   [[ "$checksum" =~ ^[a-f0-9]{64}$ && -n "$filename" ]] || return 1
   local release=${filename#node-}
+  if [[ -z "$output" ]]; then
+    printf '%s\n' "${release%%-"$system"-*}"
+    return
+  fi
   curl -fL --progress-bar -o "$output" "https://nodejs.org/dist/${release%%-"$system"-*}/$filename" || return 1
   if [[ "$system" == darwin ]]; then
     actual=$(shasum -a 256 < "$output") || return 1

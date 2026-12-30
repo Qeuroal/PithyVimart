@@ -5,7 +5,7 @@ SHELL := /bin/bash
 	l local \
 	ul unlocal \
 	build \
-	enhance \
+	enhance update_deps \
 	sa set_all \
 	sd set_dotfiles \
 	st set_templates \
@@ -41,6 +41,9 @@ build: set_all
 
 enhance:
 	@bash scripts/install_enhancements.sh
+
+update_deps:
+	@bash scripts/update_deps.sh
 
 sa set_all: set_dotfiles set_templates set_profiles
 
@@ -122,6 +125,7 @@ help:
 		'build' '配置 dotfiles、模板和 profiles，并交互式安装依赖' \
 		'build LOCAL=1' '保留配置和字体步骤，仅安装可直接下载的工具到 ~/.local，跳过 sudo 和包管理器' \
 		'enhance' '按需安装终端增强工具，如 tmux (≥ 3.8)、yazi 和 lazygit' \
+		'update_deps' '检查并更新已安装的 build 和 enhance 依赖' \
 		'enhance LOCAL=1' '跳过包管理器和 sudo，使用压缩包安装到用户目录（默认 ~/.local）'
 	@printf '\n%s\n' '配置'
 	@printf '  %-28s %s\n' \
