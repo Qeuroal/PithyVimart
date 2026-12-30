@@ -5,7 +5,8 @@ source ${PWD}/scripts/prints.sh
 # {{{> install softwares
 function install_dependency_on_mac() {
   local required_packages=(git gnu-sed gnu-tar zip)
-  local optional_packages=(tmux python)
+  local optional_packages=(python)
+  local_tool_installed tmux || optional_packages+=(tmux)
   local_tool_installed jq || required_packages+=(jq)
   local_tool_installed fzf || optional_packages+=(fzf)
   local_tool_installed lazygit || optional_packages+=(lazygit)

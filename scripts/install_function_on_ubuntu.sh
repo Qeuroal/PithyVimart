@@ -10,7 +10,8 @@ function install_dependency_on_ubuntu() {
   fi
 
   local required_packages=(git gcc make curl tar gzip zip unzip fontconfig)
-  local optional_packages=(tmux python3) lazygit=()
+  local optional_packages=(python3) lazygit=()
+  local_tool_installed tmux || optional_packages+=(tmux)
   local_tool_installed jq || required_packages+=(jq)
   local_tool_installed fzf || optional_packages+=(fzf)
   if ! local_tool_installed lazygit && ! command -v lazygit >/dev/null 2>&1; then

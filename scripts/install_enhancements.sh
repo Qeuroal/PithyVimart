@@ -3,8 +3,15 @@
 source "${PWD}/scripts/shared_function.sh" || exit 1
 source "${PWD}/scripts/install_tool_archive.sh"
 
+TMUX_MINIMUM=3.8
+
+function tmux_is_compatible() {
+  local version
+  version=$(tool_version "$1" 2>/dev/null) && tool_version_at_least "$version" "$TMUX_MINIMUM"
+}
+
 function package_available() {
-  local manager=$1 package=$2 policy
+  local manager=$1 package=$2 policy candidate
 
   case "$manager" in
     brew) return 0 ;;
@@ -12,14 +19,22 @@ function package_available() {
     dnf) [[ -n "$(dnf -q repoquery --available --queryformat '%{name}' "$package")" ]] ;;
     apt-get)
       policy=$(LC_ALL=C apt-cache policy "$package") || return 1
-      awk '$1 == "Candidate:" && $2 != "(none)" { found = 1 } END { exit !found }' <<< "$policy"
+      candidate=$(awk '$1 == "Candidate:" { print $2; exit }' <<< "$policy")
+      [[ -n "$candidate" && "$candidate" != "(none)" ]] || return 1
+      [[ "$package" != tmux ]] || dpkg --compare-versions "${candidate#*:}" ge "$TMUX_MINIMUM"
       ;;
   esac
 }
 
 function enhancement_installed() {
   local tool=$1
-  command -v "$tool" >/dev/null 2>&1 || [[ -x "$HOME/.local/bin/$tool" ]] ||
+  if [[ "$tool" == tmux ]]; then
+    tmux_is_compatible tmux && return 0
+    tmux_is_compatible "$HOME/.local/bin/tmux" || return 1
+    clprint info 'Use the local tmux with: export PATH="$HOME/.local/bin:$PATH"'
+    return 0
+  fi
+  command -v "$tool" >/dev/null 2>&1 || local_tool_installed "$tool" ||
     { [[ "$tool" == bat ]] && command -v batcat >/dev/null 2>&1; }
 }
 
@@ -59,9 +74,9 @@ function install_enhancements() {
   local platform tool package prefix archive_status index archive candidate
   local manager="" pdf_viewer="" local_only=${LOCAL:-0}
   local installed_manually=false cancelled=false redownload=false
-  local tools=(yazi dust lazygit eza bat zoxide starship delta uv)
+  local tools=(yazi dust lazygit eza bat zoxide starship delta uv tmux)
   local requested_tools=() requested_packages=() available_packages=()
-  local pdf_packages=()
+  local pdf_packages=() direct_downloads=()
   local installed_tools=() failed_tools=()
   local pending_tools=() local_archives=() archived_tools=() download_archives=()
 
@@ -95,6 +110,11 @@ function install_enhancements() {
     if enhancement_installed "$tool"; then
       continue
     fi
+    requested_tools+=("$tool")
+    if [[ "$tool" == tmux ]] && { command -v tmux >/dev/null || local_tool_installed tmux; }; then
+      direct_downloads+=(tmux)
+      continue
+    fi
     package=$tool
     case "$tool:$manager" in
       dust:apt-get|dust:dnf) package=du-dust ;;
@@ -102,21 +122,20 @@ function install_enhancements() {
       go:apt-get) package=golang-go ;;
       go:dnf) package=golang ;;
     esac
-    requested_tools+=("$tool")
     requested_packages+=("$package")
   done
 
-  if (( ${#requested_packages[@]} == 0 && ${#pdf_packages[@]} == 0 )); then
+  if (( ${#requested_tools[@]} == 0 && ${#pdf_packages[@]} == 0 )); then
     clprint info "All requested enhancement tools are already installed."
     return
   fi
 
   printf 'Enhancement packages\n'
-  print_package_info "${requested_packages[@]}" "${pdf_packages[@]}"
+  print_package_info "${requested_packages[@]}" "${direct_downloads[@]}" "${pdf_packages[@]}"
   printf '\n'
-  ask_confirmation "Install the missing enhancement tools?" || return 0
+  ask_confirmation "Install missing or outdated enhancement tools?" || return 0
 
-  if [[ "$local_only" == 1 ]]; then
+  if [[ "$local_only" == 1 ]] || (( ${#requested_packages[@]} == 0 && ${#pdf_packages[@]} == 0 )); then
     clprint info "Using archives from $HOME/Downloads or GitHub releases."
   elif [[ -z "$manager" ]] || ! command -v "$manager" >/dev/null 2>&1; then
     clprint warning "No supported package manager is available on $platform."
@@ -130,6 +149,8 @@ function install_enhancements() {
     for package in "${requested_packages[@]}"; do
       if package_available "$manager" "$package"; then
         available_packages+=("$package")
+      elif [[ "$package" == tmux ]]; then
+        clprint info "No compatible tmux (>= $TMUX_MINIMUM) in $manager. Using tmux/tmux-builds."
       else
         clprint warning "'$package' is unavailable in the enabled repositories."
       fi
@@ -165,6 +186,10 @@ function install_enhancements() {
   shopt -s nullglob
   download_archives=("$HOME/Downloads/"*.{tar.gz,zip})
   for tool in "${pending_tools[@]}"; do
+    if [[ "$tool" == tmux ]]; then
+      local_archives+=("")
+      continue
+    fi
     archive=
     for candidate in "${download_archives[@]}"; do
       if [[ "${candidate##*/}" == "$tool"* && -f "$candidate" && -r "$candidate" && "$candidate" -nt "$archive" ]]; then
@@ -195,14 +220,20 @@ function install_enhancements() {
         *) prefix="$PWD/$prefix" ;;
       esac
     fi
-    [[ -x "$prefix/bin/$tool" ]] && continue
-    if install_tool_archive "$tool" "$prefix" "${local_archives[index]}" "$redownload"; then
+    archive_status=0
+    if [[ "$tool" == tmux ]]; then
+      tmux_is_compatible "$prefix/bin/tmux" && continue
+      install_tool_archive tmux "$prefix" "" true "$TMUX_MINIMUM" || archive_status=$?
+    else
+      [[ -x "$prefix/bin/$tool" ]] && continue
+      install_tool_archive "$tool" "$prefix" "${local_archives[index]}" "$redownload" || archive_status=$?
+    fi
+    if (( archive_status == 0 )); then
       if [[ -x "$prefix/bin/$tool" ]]; then
         installed_tools+=("$tool")
         installed_manually=true
       fi
     else
-      archive_status=$?
       if (( archive_status == 2 )); then
         cancelled=true
         break
@@ -212,7 +243,7 @@ function install_enhancements() {
     fi
   done
 
-  if [[ "$installed_manually" == true && ":${PATH:-}:" != *":$prefix/bin:"* ]]; then
+  if [[ "$installed_manually" == true && "$PATH" != "$prefix/bin" && "$PATH" != "$prefix/bin:"* ]]; then
     clprint info "To use the installed tools, run the following command. Add it to ~/.bashrc or ~/.zshrc to keep it."
     printf '  export PATH=%q:"$PATH"\n' "$prefix/bin"
   fi

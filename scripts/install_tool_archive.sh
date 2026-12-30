@@ -2,8 +2,19 @@
 
 source "${PWD}/assets/dotfiles/utils/gits"
 
+function local_tool_installed() {
+  local path="$HOME/.local/bin/$1"
+  [[ -f "$path" && -x "$path" ]]
+}
+
 function tool_version() {
   local output
+  if [[ "${1##*/}" == tmux ]]; then
+    output=$("$1" -V) || return 1
+    [[ "$output" =~ ^tmux[[:space:]]+([0-9]+[.][0-9]+)[a-z]?$ ]] || return 1
+    printf '%s\n' "${BASH_REMATCH[1]}"
+    return
+  fi
   output=$("$1" --version) || return 1
   awk 'NR == 1 { v = (NF == 1 ? $1 : $2); sub(/^v/, "", v); print v }' <<< "$output"
 }
@@ -34,6 +45,10 @@ function download_tool_archive() (
     dust) repo=bootandy/dust ;;
     lazygit) repo=jesseduffield/lazygit ;;
     fzf) repo=junegunn/fzf ;;
+    tmux)
+      repo=tmux/tmux-builds
+      pattern="^tmux-[0-9]+[.][0-9]+[a-z]?-(linux|macos)-(x86_64|arm64)$pattern"
+      ;;
     eza) repo=eza-community/eza ;;
     bat) repo=sharkdp/bat ;;
     zoxide) repo=ajeetdsouza/zoxide ;;
@@ -113,6 +128,34 @@ function download_node_archive() {
   fi
 }
 
+function install_tmux_binary() {
+  local executable=$1 target=$2 backup="$2.bak" stage=$3
+  local identity
+  local stat_args=(-c '%d:%i:%Z')
+  [[ . -ef "${target%/*}" && "${executable##*/}" == tmux ]] || return 1
+  [[ "$(uname -s)" == Darwin ]] && stat_args=(-f '%d:%i:%c')
+  if [[ -e ./tmux || -L ./tmux ]]; then
+    if [[ ! -f ./tmux || ! -x ./tmux || -e ./tmux.bak || -L ./tmux.bak ]]; then
+      clprint error "Cannot safely replace $target. Check the existing file and $backup." >&2
+      return 1
+    fi
+    identity=$(stat "${stat_args[@]}" ./tmux) || return 1
+    ask_confirmation "Back up $target to $backup and replace it?" || return 2
+    if [[ ! . -ef "${target%/*}" || ! -f ./tmux || ! -x ./tmux || -e ./tmux.bak || -L ./tmux.bak ||
+          "$(stat "${stat_args[@]}" ./tmux)" != "$identity" ]]; then
+      clprint error "Target or backup changed during confirmation. Skipping $target." >&2
+      return 1
+    fi
+    # Pass the bin directory explicitly. Neither final filename may act as a directory.
+    ln -P ./tmux "$stage/tmux.bak" || return 1
+    ln -P "$stage/tmux.bak" ./ || return 1
+    mv -f "$executable" ./ || return 1
+  else
+    ln "$executable" ./ || return 1
+  fi
+  clprint info "Installed tmux at $target."
+}
+
 function install_tool_archive() (
   local tool=$1 prefix=$2 local_archive=$3 redownload=$4
   local minimum=${5:-} automatic=${6:-0} version
@@ -177,7 +220,7 @@ function install_tool_archive() (
     clprint error "Cannot read a .tar.gz or .zip archive at '$archive'." >&2
     return 1
   fi
-  if [[ -e "$destination" || -L "$destination" || -e "$link" || -L "$link" ]]; then
+  if [[ "$tool" != tmux && ( -e "$destination" || -L "$destination" || -e "$link" || -L "$link" ) ]]; then
     clprint error "Cannot install $tool because '$destination' or '$link' already exists." >&2
     return 1
   fi
@@ -187,7 +230,13 @@ function install_tool_archive() (
   fi
 
   mkdir -p "$prefix/bin" || return 1
-  stage=$(mktemp -d "$prefix/.$tool.XXXXXX") || return 1
+  local stage_parent="$prefix"
+  if [[ "$tool" == tmux ]]; then
+    # Pin the destination directory for staging, replacement and cleanup in this subshell.
+    cd -P "$prefix/bin" || return 1
+    stage_parent=.
+  fi
+  stage=$(mktemp -d "$stage_parent/.$tool.XXXXXX") || return 1
   trap 'rm -rf -- "$stage"' EXIT
   payload="$stage/extracted"
   mkdir "$payload" || return 1
@@ -218,6 +267,10 @@ function install_tool_archive() (
       clprint error "Expected $tool >= $minimum in '$archive', found '${version:-unknown}'." >&2
       return 1
     fi
+  fi
+  if [[ "$tool" == tmux ]]; then
+    install_tmux_binary "$executable" "$link" "$stage"
+    return
   fi
   if [[ "$tool" == node && ! -x "$payload/bin/npm" ]]; then
     clprint error "Expected npm in '$archive'." >&2

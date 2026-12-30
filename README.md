@@ -95,11 +95,16 @@
 
 ### 命令行增强工具
 
-运行 `make enhance` 可以批量确认安装 `yazi`、`dust`、`lazygit`、`eza`、`bat`、`zoxide`、`starship`、`delta`、`uv` 和 `go`. 软件包安装支持 Arch Linux / Manjaro、Fedora、Ubuntu 和 macOS.
+运行 `make enhance` 可以批量确认安装 `yazi`、`dust`、`lazygit`、`eza`、`bat`、`zoxide`、`starship`、`delta`、`uv`、`tmux` 和 `go`. 软件包安装支持 Arch Linux / Manjaro、Fedora、Ubuntu 和 macOS.
 
-如果只想安装到用户目录, 运行 `make enhance LOCAL=1`. 该模式跳过系统包管理器和 sudo 检查, 支持上述工具中除 Go 外的 9 个工具. 安装目录默认为 `~/.local`, 可在提示时更改.
+如果只想安装到用户目录, 运行 `make enhance LOCAL=1`. 该模式跳过系统包管理器和 sudo 检查, 支持上述工具中除 Go 外的 10 个工具. 安装目录默认为 `~/.local`, 可在提示时更改.
 
-脚本可复用 `~/Downloads` 中以工具名开头的 `.tar.gz` 或 `.zip` 文件. 从 GitHub 交互式下载需要 `curl`、`jq` 和 `fzf`. 缺少依赖时, 可按提示输入已下载压缩包的完整路径.
+两种模式都复用 tmux 3.8 及以上版本 (包括 3.8a). 已装版本过低时直接从 [tmux/tmux-builds](https://github.com/tmux/tmux-builds/releases/latest) 下载匹配平台的稳定版.
+未安装时, 默认模式优先使用系统包管理器. APT 候选低于 3.8、没有候选或安装后版本不达标时改用下载.
+tmux 下载使用 curl、jq 和 tar, 不复用旧压缩包. 验证版本后安装到所选目录的 `bin/tmux`.
+替换已有可执行文件前会询问并保留 `bin/tmux.bak`, 已有备份时停止替换. 请将该 bin 目录放在 PATH 前面.
+
+其他支持压缩包安装的工具可复用 `~/Downloads` 中以工具名开头的 `.tar.gz` 或 `.zip` 文件. 从 GitHub 交互式下载需要 `curl`、`jq` 和 `fzf`. 缺少依赖时, 可按提示输入已下载压缩包的完整路径.
 
 `tmux-agent` 首次加载时使用 Go 编译. 如果软件源安装失败, 请按 [Go 官方安装说明](https://go.dev/doc/install) 安装完整工具链.
 
@@ -107,7 +112,7 @@
 
 两种模式都会同步 `~/.zsh/plugins` 下的 Zsh 语法高亮和自动建议插件. 缺失的插件会自动安装, 已有的插件仓库会通过 Git 快进更新.
 
-两种模式都会跳过已安装的工具. 默认模式还会提示当前软件源里缺少的包. 如需手动下载安装, 见[手动安装命令行增强工具](docs/manual.md#手动安装命令行增强工具).
+两种模式都会跳过已满足要求的工具. 默认模式还会提示当前软件源里缺少的包. 如需手动下载安装, 见[手动安装命令行增强工具](docs/manual.md#手动安装命令行增强工具).
 
 ## Windows
 

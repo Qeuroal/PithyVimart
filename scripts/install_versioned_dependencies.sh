@@ -2,11 +2,6 @@
 
 source "${PWD}/scripts/install_tool_archive.sh"
 
-function local_tool_installed() {
-  local path="$HOME/.local/bin/$1"
-  [[ -f "$path" && -x "$path" ]]
-}
-
 # GitHub release selection needs jq, so fetch its standalone binary directly.
 function install_local_jq() (
   local bin="$HOME/.local/bin" system arch stage
