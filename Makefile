@@ -120,6 +120,7 @@ help:
 	@printf '\n%s\n' '依赖与插件安装'
 	@printf '  %-28s %s\n' \
 		'build' '配置 dotfiles、模板和 profiles，并交互式安装依赖' \
+		'build LOCAL=1' '保留配置和字体步骤，仅安装可直接下载的工具到 ~/.local，跳过 sudo 和包管理器' \
 		'enhance' '按需安装终端增强工具，如 yazi、lazygit 和 starship' \
 		'enhance LOCAL=1' '跳过包管理器和 sudo，使用压缩包安装到用户目录（默认 ~/.local）'
 	@printf '\n%s\n' '配置'

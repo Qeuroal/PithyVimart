@@ -64,6 +64,16 @@
 
 ### 依赖项
 
+运行 `make build LOCAL=1` 可在 Linux 或 macOS 上跳过 sudo 和系统包管理器, 只用预编译文件安装工具到 `~/.local`.
+该命令仍会配置 dotfiles、模板和 profiles, 并按原流程处理字体.
+
+- 第一组安装 jq、Neovim、ripgrep、fd 和 Node.js (含 npm). 第二组可选安装 fzf 和 lazygit, 下载时缺少 jq 会一并安装.
+- 下载需要 curl, 解压需要 tar 和 gzip. jq 支持 x86_64 和 ARM64. 不编译源码, 不安装其余系统依赖.
+- 再次运行 `make build LOCAL=1` 或普通 `make build` 都会检查 `~/.local/bin`, 已安装的工具不会重复安装.
+  若本地版本不满足下述要求, 脚本会报错并保留原文件. 普通模式仍会处理其余系统依赖.
+
+普通 `make build` 的依赖清单如下.
+
 | 平台 | 必选包 | 可选包 |
 | --- | --- | --- |
 | Arch Linux / Manjaro | `neovim`, `git`, `ripgrep`, `fd`, `gcc`, `make`, `curl`, `jq`, `tar`, `gzip`, `zip`, `unzip`, `fontconfig`, `npm` | `fzf`, `lazygit`, `tmux`, `python` |

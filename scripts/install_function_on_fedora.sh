@@ -9,20 +9,25 @@ function install_software_on_fedora() {
     return
   fi
 
-  local required_packages=(git gcc glibc-devel make curl jq tar gzip zip unzip fontconfig)
-  local optional_packages=(fzf tmux python3)
+  local required_packages=(git gcc glibc-devel make curl tar gzip zip unzip fontconfig)
+  local optional_packages=(tmux python3) lazygit=()
+  local_tool_installed jq || required_packages+=(jq)
+  local_tool_installed fzf || optional_packages+=(fzf)
+  if ! local_tool_installed lazygit && ! command -v lazygit >/dev/null 2>&1; then
+    lazygit=(lazygit)
+  fi
   printf 'Required packages\n'
   print_package_info "${required_packages[@]}" neovim ripgrep fd-find npm
   printf '\n'
   printf 'Optional packages\n'
-  print_package_info fzf lazygit tmux python3
+  print_package_info "${optional_packages[@]}" "${lazygit[@]}"
   printf '\n'
   if ask_confirmation "Install the required packages?"; then
     asroot dnf install -y "${required_packages[@]}" || clprint "error" "Required package installation failed."
     install_versioned_dependencies dnf
   fi
   if ask_confirmation "Install the optional packages?"; then
-    if ! command -v lazygit >/dev/null 2>&1; then
+    if (( ${#lazygit[@]} )); then
       if [[ -n "$(dnf -q repoquery --available --queryformat '%{name}' lazygit)" ]]; then
         optional_packages+=(lazygit)
       else

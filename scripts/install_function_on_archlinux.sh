@@ -6,8 +6,11 @@ function install_software_on_archlinux() {
     return
   fi
 
-  local required_packages=(git gcc make curl jq tar gzip zip unzip fontconfig)
-  local optional_packages=(fzf lazygit tmux python)
+  local required_packages=(git gcc make curl tar gzip zip unzip fontconfig)
+  local optional_packages=(tmux python)
+  local_tool_installed jq || required_packages+=(jq)
+  local_tool_installed fzf || optional_packages+=(fzf)
+  local_tool_installed lazygit || optional_packages+=(lazygit)
   printf 'Required packages\n'
   print_package_info "${required_packages[@]}" neovim ripgrep fd npm
   printf '\n'

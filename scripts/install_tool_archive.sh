@@ -33,6 +33,7 @@ function download_tool_archive() (
     yazi) repo=sxyazi/yazi ;;
     dust) repo=bootandy/dust ;;
     lazygit) repo=jesseduffield/lazygit ;;
+    fzf) repo=junegunn/fzf ;;
     eza) repo=eza-community/eza ;;
     bat) repo=sharkdp/bat ;;
     zoxide) repo=ajeetdsouza/zoxide ;;
@@ -114,7 +115,7 @@ function download_node_archive() {
 
 function install_tool_archive() (
   local tool=$1 prefix=$2 local_archive=$3 redownload=$4
-  local minimum=${5:-} automatic=0 version
+  local minimum=${5:-} automatic=${6:-0} version
   local destination="$prefix/$tool"
   local link="$prefix/bin/$tool"
   local downloads="$HOME/Downloads"

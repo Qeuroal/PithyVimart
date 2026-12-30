@@ -9,15 +9,20 @@ function install_dependency_on_ubuntu() {
     return
   fi
 
-  local required_packages=(git gcc make curl jq tar gzip zip unzip fontconfig)
-  local optional_packages=(fzf tmux python3)
+  local required_packages=(git gcc make curl tar gzip zip unzip fontconfig)
+  local optional_packages=(tmux python3) lazygit=()
+  local_tool_installed jq || required_packages+=(jq)
+  local_tool_installed fzf || optional_packages+=(fzf)
+  if ! local_tool_installed lazygit && ! command -v lazygit >/dev/null 2>&1; then
+    lazygit=(lazygit)
+  fi
   local install_required=0 install_optional=0
   printf 'Required packages\n'
   print_package_info "${required_packages[@]}" neovim ripgrep fd-find npm
   printf '%s\n' 'Compatible installed versions of neovim, ripgrep, fd-find, and Node.js/npm are reused.'
   printf '\n'
   printf 'Optional packages\n'
-  print_package_info fzf lazygit tmux python3
+  print_package_info "${optional_packages[@]}" "${lazygit[@]}"
   printf '\n'
   if ask_confirmation "Install the required packages?"; then
     install_required=1
@@ -36,7 +41,7 @@ function install_dependency_on_ubuntu() {
   fi
 
   if (( install_optional )); then
-    if ! command -v lazygit >/dev/null 2>&1; then
+    if (( ${#lazygit[@]} )); then
       candidate=$(LC_ALL=C apt-cache policy lazygit | awk '$1 == "Candidate:" { print $2 }')
       if [[ -n "$candidate" && "$candidate" != "(none)" ]]; then
         optional_packages+=(lazygit)

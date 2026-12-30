@@ -2,6 +2,64 @@
 
 source "${PWD}/scripts/install_tool_archive.sh"
 
+function local_tool_installed() {
+  local path="$HOME/.local/bin/$1"
+  [[ -f "$path" && -x "$path" ]]
+}
+
+# GitHub release selection needs jq, so fetch its standalone binary directly.
+function install_local_jq() (
+  local bin="$HOME/.local/bin" system arch stage
+  case "$(uname -s)" in
+    Linux) system=linux ;;
+    Darwin) system=macos ;;
+    *) return 1 ;;
+  esac
+  case "$(uname -m)" in
+    x86_64|amd64) arch=amd64 ;;
+    aarch64|arm64) arch=arm64 ;;
+    *) return 1 ;;
+  esac
+  mkdir -p "$bin" || return 1
+  stage=$(mktemp -d "$bin/.jq.XXXXXX") || return 1
+  trap 'rm -rf -- "$stage"' EXIT
+  curl -fL --progress-bar -o "$stage/jq" "https://github.com/jqlang/jq/releases/latest/download/jq-$system-$arch" &&
+    chmod +x "$stage/jq" && "$stage/jq" --version &&
+    [[ ! -e "$bin/jq" && ! -L "$bin/jq" ]] && ln "$stage/jq" "$bin/jq"
+)
+
+function install_local_dependencies() {
+  local required=0 optional=0 failed=0 tool
+  local prefix="$HOME/.local"
+  ask_confirmation "Install missing local tools (jq, Neovim, ripgrep, fd, Node.js/npm)?" && required=1
+  ask_confirmation "Install fzf and lazygit locally (including jq if needed)?" && optional=1
+  (( required || optional )) || return 0
+
+  if [[ "$PATH" != "$prefix/bin" && "$PATH" != "$prefix/bin:"* ]]; then
+    printf 'To use local tools, add to your shell configuration: export PATH=%q:"$PATH"\n' "$prefix/bin"
+    export PATH="$prefix/bin:$PATH"
+  fi
+  if (( required )) || ! command -v fzf >/dev/null || ! command -v lazygit >/dev/null; then
+    if ! command -v jq >/dev/null && ! install_local_jq; then
+      clprint error "Could not install jq in $prefix/bin. GitHub downloads require jq."
+      failed=1
+    fi
+  fi
+  if (( required )); then
+    install_versioned_dependencies local || failed=1
+  fi
+  if (( optional )); then
+    for tool in fzf lazygit; do
+      command -v "$tool" >/dev/null && continue
+      if ! install_tool_archive "$tool" "$prefix" "" true "" 1; then
+        clprint error "Could not install $tool in $prefix."
+        failed=1
+      fi
+    done
+  fi
+  return "$failed"
+}
+
 function installed_tool_meets_minimum() {
   local tool=$1 minimum=$2 executable version
   shift 2
@@ -47,7 +105,7 @@ function install_versioned_dependencies() {
   local manager=$1 prefix="$HOME/.local" original_path=$PATH
   local tool minimum proxy_mode local_bin_needed=0 failed=0
   local packages=() aliases=()
-  export PATH="$prefix/bin:$PATH"
+  [[ "$manager" == local ]] || export PATH="$prefix/bin:$PATH"
   for tool in nvim rg fd node; do
     aliases=()
     case "$tool" in
@@ -56,9 +114,9 @@ function install_versioned_dependencies() {
       fd)
         minimum=8.4
         packages=(fd)
+        local_tool_installed fd || aliases=(fdfind)
         if [[ "$manager" == apt-get || "$manager" == dnf ]]; then
           packages=(fd-find)
-          aliases=(fdfind)
         fi
         ;;
       node)
@@ -69,9 +127,16 @@ function install_versioned_dependencies() {
     esac
 
     if ! installed_tool_meets_minimum "$tool" "$minimum" "${aliases[@]}"; then
-      install_versioned_package "$manager" "$minimum" "${packages[@]}" ||
-        clprint warning "Could not install a compatible $tool through $manager."
-      hash -r
+      if local_tool_installed "$tool"; then
+        clprint error "Existing $prefix/bin/$tool does not meet the requirements. Skipping reinstallation."
+        failed=1
+        continue
+      fi
+      if [[ "$manager" != local ]]; then
+        install_versioned_package "$manager" "$minimum" "${packages[@]}" ||
+          clprint warning "Could not install a compatible $tool through $manager."
+        hash -r
+      fi
       if ! installed_tool_meets_minimum "$tool" "$minimum" "${aliases[@]}"; then
         proxy_mode=--noproxy
         [[ "$tool" == node ]] && proxy_mode=--proxy

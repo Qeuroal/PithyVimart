@@ -8,13 +8,22 @@ source ${PWD}/scripts/install_function_on_linux.sh
 # <}}}
 
 function main() {
+  local result=0
   # 获取时间
   begin=`get_now_timestamp`
   # 平台类型
   type=$(uname)
   clprint info "Platform type: $type"
 
-  if [[ ${type} == "Darwin" ]]; then
+  if [[ ${LOCAL:-0} == 1 && ( $type == Linux || $type == Darwin ) ]]; then
+    install_local_dependencies || result=$?
+    if [[ $type == Darwin ]]; then
+      install_fonts_on_mac
+    else
+      install_fonts_on_linux
+    fi
+    (( result == 0 )) && print_logo
+  elif [[ ${type} == "Darwin" ]]; then
     install_vimart_on_mac
   elif [[ ${type} == "FreeBSD" ]]; then
     # installVimartOnFreebsd
@@ -37,6 +46,7 @@ function main() {
   second=`expr ${end} - ${begin}`
   min=`expr ${second} / 60`
   clprint info "It takes $min minutes."
+  return "$result"
 }
 
 main
