@@ -87,13 +87,17 @@
 
 运行 `make enhance` 可以批量确认安装 `yazi`、`dust`、`lazygit`、`eza`、`bat`、`zoxide`、`starship`、`delta`、`uv` 和 `go`. 软件包安装支持 Arch Linux / Manjaro、Fedora、Ubuntu 和 macOS.
 
+如果只想安装到用户目录, 运行 `make enhance LOCAL=1`. 该模式跳过系统包管理器和 sudo 检查, 支持上述工具中除 Go 外的 9 个工具. 安装目录默认为 `~/.local`, 可在提示时更改.
+
+脚本可复用 `~/Downloads` 中以工具名开头的 `.tar.gz` 或 `.zip` 文件. 从 GitHub 交互式下载需要 `curl`、`jq` 和 `fzf`. 缺少依赖时, 可按提示输入已下载压缩包的完整路径.
+
 `tmux-agent` 首次加载时使用 Go 编译. 如果软件源安装失败, 请按 [Go 官方安装说明](https://go.dev/doc/install) 安装完整工具链.
 
-PDF 阅读器按平台安装。Linux 使用 Zathura 和 Poppler PDF 后端，macOS 使用 Homebrew Cask 安装 Skim。
+默认模式按平台安装 PDF 阅读器。Linux 使用 Zathura 和 Poppler PDF 后端，macOS 使用 Homebrew Cask 安装 Skim。`LOCAL=1` 跳过 PDF 阅读器。
 
-同一命令也会同步 `~/.zsh/plugins` 下的 Zsh 语法高亮和自动建议插件. 缺失的插件会自动安装, 已有的插件仓库会通过 Git 快进更新.
+两种模式都会同步 `~/.zsh/plugins` 下的 Zsh 语法高亮和自动建议插件. 缺失的插件会自动安装, 已有的插件仓库会通过 Git 快进更新.
 
-脚本会跳过已安装的工具, 并提示当前软件源里缺少的包. 如需下载并安装可执行文件, 见[手动安装命令行增强工具](docs/manual.md#手动安装命令行增强工具).
+两种模式都会跳过已安装的工具. 默认模式还会提示当前软件源里缺少的包. 如需手动下载安装, 见[手动安装命令行增强工具](docs/manual.md#手动安装命令行增强工具).
 
 ## Windows
 

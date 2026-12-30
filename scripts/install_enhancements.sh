@@ -56,34 +56,40 @@ function install_pdf_viewer() {
 }
 
 function install_enhancements() {
-  local platform manager tool package prefix archive_status index archive candidate pdf_viewer
+  local platform tool package prefix archive_status index archive candidate
+  local manager="" pdf_viewer="" local_only=${LOCAL:-0}
   local installed_manually=false cancelled=false redownload=false
-  local tools=(yazi dust lazygit eza bat zoxide starship delta uv go)
+  local tools=(yazi dust lazygit eza bat zoxide starship delta uv)
   local requested_tools=() requested_packages=() available_packages=()
   local pdf_packages=()
   local installed_tools=() failed_tools=()
   local pending_tools=() local_archives=() archived_tools=() download_archives=()
 
-  platform=$(uname -s)
-  if [[ "$platform" == Linux ]]; then
-    pdf_viewer=zathura
-    platform=$(get_linux_distro)
-  elif [[ "$platform" == Darwin ]]; then
-    pdf_viewer=skim
+  if [[ "$local_only" == 1 ]]; then
+    clprint info "Local mode skips Go and PDF viewers (Zathura and Skim)."
+  else
+    tools+=(go)
+    platform=$(uname -s)
+    if [[ "$platform" == Linux ]]; then
+      pdf_viewer=zathura
+      platform=$(get_linux_distro)
+    elif [[ "$platform" == Darwin ]]; then
+      pdf_viewer=skim
+    fi
+    case "$platform" in
+      Darwin) manager=brew ;;
+      ArchLinux|ManjaroLinux) manager=pacman ;;
+      fedora) manager=dnf ;;
+      Ubuntu) manager=apt-get ;;
+    esac
+    if [[ -n "$pdf_viewer" ]] && pdf_viewer_installed "$pdf_viewer"; then
+      pdf_viewer=
+    fi
+    case "$pdf_viewer" in
+      zathura) pdf_packages=(zathura zathura-pdf-poppler) ;;
+      skim) pdf_packages=(skim) ;;
+    esac
   fi
-  case "$platform" in
-    Darwin) manager=brew ;;
-    ArchLinux|ManjaroLinux) manager=pacman ;;
-    fedora) manager=dnf ;;
-    Ubuntu) manager=apt-get ;;
-  esac
-  if [[ -n "$pdf_viewer" ]] && pdf_viewer_installed "$pdf_viewer"; then
-    pdf_viewer=
-  fi
-  case "$pdf_viewer" in
-    zathura) pdf_packages=(zathura zathura-pdf-poppler) ;;
-    skim) pdf_packages=(skim) ;;
-  esac
 
   for tool in "${tools[@]}"; do
     if enhancement_installed "$tool"; then
@@ -101,7 +107,7 @@ function install_enhancements() {
   done
 
   if (( ${#requested_packages[@]} == 0 && ${#pdf_packages[@]} == 0 )); then
-    clprint "info" "All enhancement tools are already installed."
+    clprint info "All requested enhancement tools are already installed."
     return
   fi
 
@@ -110,7 +116,9 @@ function install_enhancements() {
   printf '\n'
   ask_confirmation "Install the missing enhancement tools?" || return 0
 
-  if [[ -z "$manager" ]] || ! command -v "$manager" >/dev/null 2>&1; then
+  if [[ "$local_only" == 1 ]]; then
+    clprint info "Using archives from $HOME/Downloads or GitHub releases."
+  elif [[ -z "$manager" ]] || ! command -v "$manager" >/dev/null 2>&1; then
     clprint warning "No supported package manager is available on $platform."
   elif [[ "$manager" != brew && "$(has_sudo)" == 0 ]]; then
     clprint warning "Automatic package installation requires root or sudo access."

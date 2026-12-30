@@ -120,7 +120,8 @@ help:
 	@printf '\n%s\n' '依赖与插件安装'
 	@printf '  %-28s %s\n' \
 		'build' '配置 dotfiles、模板和 profiles，并交互式安装依赖' \
-		'enhance' '按需安装终端增强工具，如 yazi、lazygit 和 starship'
+		'enhance' '按需安装终端增强工具，如 yazi、lazygit 和 starship' \
+		'enhance LOCAL=1' '跳过包管理器和 sudo，使用压缩包安装到用户目录（默认 ~/.local）'
 	@printf '\n%s\n' '配置'
 	@printf '  %-28s %s\n' \
 		'install (i)' '将 ~/.config/nvim 链接到项目的 nvim 目录，替换前询问确认' \
