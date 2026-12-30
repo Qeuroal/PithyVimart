@@ -225,11 +225,11 @@ function install_enhancements() {
       tmux_is_compatible "$prefix/bin/tmux" && continue
       install_tool_archive tmux "$prefix" "" true "$TMUX_MINIMUM" || archive_status=$?
     else
-      [[ -x "$prefix/bin/$tool" ]] && continue
+      local_tool_installed "$tool" "$prefix" && continue
       install_tool_archive "$tool" "$prefix" "${local_archives[index]}" "$redownload" || archive_status=$?
     fi
     if (( archive_status == 0 )); then
-      if [[ -x "$prefix/bin/$tool" ]]; then
+      if local_tool_installed "$tool" "$prefix"; then
         installed_tools+=("$tool")
         installed_manually=true
       fi

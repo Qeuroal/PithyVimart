@@ -4,7 +4,7 @@ source "${PWD}/scripts/install_tool_archive.sh"
 
 # GitHub release selection needs jq, so fetch its standalone binary directly.
 function install_local_jq() (
-  local bin="$HOME/.local/bin" system arch stage
+  local prefix="$HOME/.local" system arch stage
   case "$(uname -s)" in
     Linux) system=linux ;;
     Darwin) system=macos ;;
@@ -15,12 +15,14 @@ function install_local_jq() (
     aarch64|arm64) arch=arm64 ;;
     *) return 1 ;;
   esac
-  mkdir -p "$bin" || return 1
-  stage=$(mktemp -d "$bin/.jq.XXXXXX") || return 1
+  mkdir -p "$prefix/bin" "$prefix/opt" || return 1
+  stage=$(mktemp -d "$prefix/opt/.jq.XXXXXX") || return 1
   trap 'rm -rf -- "$stage"' EXIT
-  curl -fL --progress-bar -o "$stage/jq" "https://github.com/jqlang/jq/releases/latest/download/jq-$system-$arch" &&
-    chmod +x "$stage/jq" && "$stage/jq" --version &&
-    [[ ! -e "$bin/jq" && ! -L "$bin/jq" ]] && ln "$stage/jq" "$bin/jq"
+  mkdir "$stage/pkg" || return 1
+  local url="https://github.com/jqlang/jq/releases/latest/download/jq-$system-$arch"
+  curl -fL --progress-bar -o "$stage/pkg/jq" "$url" &&
+    chmod +x "$stage/pkg/jq" && "$stage/pkg/jq" --version &&
+    install_local_payload jq "$prefix" "$stage/pkg" jq
 )
 
 function install_local_dependencies() {

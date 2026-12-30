@@ -64,6 +64,8 @@
 
 ### 依赖项
 
+`make build` 和 `make enhance` 的本地安装都把软件放在 `~/.local/opt/<工具名>/`, 在 `~/.local/bin/` 中创建相对软链接. 单文件程序 (如 jq) 和配套命令 (如 npm、npx、ya、uvx) 也遵循这一规则. 已安装的工具不会自动迁移.
+
 运行 `make build LOCAL=1` 可在 Linux 或 macOS 上跳过 sudo 和系统包管理器, 只用预编译文件安装工具到 `~/.local`.
 该命令仍会配置 dotfiles、模板和 profiles, 并按原流程处理字体.
 
@@ -101,8 +103,8 @@
 
 两种模式都复用 tmux 3.8 及以上版本 (包括 3.8a). 已装版本过低时直接从 [tmux/tmux-builds](https://github.com/tmux/tmux-builds/releases/latest) 下载匹配平台的稳定版.
 未安装时, 默认模式优先使用系统包管理器. APT 候选低于 3.8、没有候选或安装后版本不达标时改用下载.
-tmux 下载使用 curl、jq 和 tar, 不复用旧压缩包. 验证版本后安装到所选目录的 `bin/tmux`.
-替换已有可执行文件前会询问并保留 `bin/tmux.bak`, 已有备份时停止替换. 请将该 bin 目录放在 PATH 前面.
+tmux 下载使用 curl、jq 和 tar, 不复用旧压缩包. 验证版本后安装到所选目录的 `opt/tmux/tmux`, 通过 `bin/tmux` 软链接调用.
+替换前会询问并将旧程序本体备份到 `opt/tmux/tmux.bak`, 该位置或旧版 `bin/tmux.bak` 已有备份时停止替换. 请将该 bin 目录放在 PATH 前面.
 
 其他支持压缩包安装的工具可复用 `~/Downloads` 中以工具名开头的 `.tar.gz` 或 `.zip` 文件. 从 GitHub 交互式下载需要 `curl`、`jq` 和 `fzf`. 缺少依赖时, 可按提示输入已下载压缩包的完整路径.
 

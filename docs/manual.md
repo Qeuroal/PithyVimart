@@ -55,17 +55,22 @@ macOS 上也可以用 `brew install eza` 安装 eza. Yazi 的软件源和可选�
 
 1. 解压下载的压缩包, 进入可执行文件所在的目录. 如果文件位于解压目录的 `bin/` 下, 进入该子目录.
 
-1. 把可执行文件安装到 `~/.local/bin`. 以下以 eza 为例.
+1. 将程序放入 `~/.local/opt/<工具名>/`, 在 `~/.local/bin/` 中创建相对软链接. 先确认目标目录和命令入口均未被占用. 以下以 eza 为例.
 
     ```bash
-    mkdir -p "$HOME/.local/bin"
-    install -m 755 ./eza "$HOME/.local/bin/"
+    mkdir -p "$HOME/.local/bin" "$HOME/.local/opt"
+    mkdir "$HOME/.local/opt/eza" &&
+      install -m 755 ./eza "$HOME/.local/opt/eza/" &&
+      ln -s ../opt/eza/eza "$HOME/.local/bin/"
     ```
 
-    安装 dust 时把 `./eza` 换成 `./dust`. Yazi 的压缩包包含两个命令, 可以一起安装.
+    安装 dust 时把所有 `eza` 换成 `dust`. Yazi 的压缩包包含两个命令, 可以一起安装.
 
     ```bash
-    install -m 755 ./yazi ./ya "$HOME/.local/bin/"
+    mkdir -p "$HOME/.local/bin" "$HOME/.local/opt"
+    mkdir "$HOME/.local/opt/yazi" &&
+      install -m 755 ./yazi ./ya "$HOME/.local/opt/yazi/" &&
+      ln -s ../opt/yazi/yazi ../opt/yazi/ya "$HOME/.local/bin/"
     ```
 
 1. 打开新终端, 运行 `command -v eza` 和 `eza --version` 验证安装. 如果找不到命令, 把下面这行加入 Bash 的 `~/.bashrc` 或 Zsh 的 `~/.zshrc`, 再打开一个新终端.

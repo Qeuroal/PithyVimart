@@ -3,7 +3,7 @@
 source "${PWD}/assets/dotfiles/utils/gits"
 
 function local_tool_installed() {
-  local path="$HOME/.local/bin/$1"
+  local path="${2:-$HOME/.local}/bin/$1"
   [[ -f "$path" && -x "$path" ]]
 }
 
@@ -128,38 +128,129 @@ function download_node_archive() {
   fi
 }
 
-function install_tmux_binary() {
-  local executable=$1 target=$2 backup="$2.bak" stage=$3
-  local identity
-  local stat_args=(-c '%d:%i:%Z')
-  [[ . -ef "${target%/*}" && "${executable##*/}" == tmux ]] || return 1
-  [[ "$(uname -s)" == Darwin ]] && stat_args=(-f '%d:%i:%c')
-  if [[ -e ./tmux || -L ./tmux ]]; then
-    if [[ ! -f ./tmux || ! -x ./tmux || -e ./tmux.bak || -L ./tmux.bak ]]; then
-      clprint error "Cannot safely replace $target. Check the existing file and $backup." >&2
-      return 1
-    fi
-    identity=$(stat "${stat_args[@]}" ./tmux) || return 1
-    ask_confirmation "Back up $target to $backup and replace it?" || return 2
-    if [[ ! . -ef "${target%/*}" || ! -f ./tmux || ! -x ./tmux || -e ./tmux.bak || -L ./tmux.bak ||
-          "$(stat "${stat_args[@]}" ./tmux)" != "$identity" ]]; then
-      clprint error "Target or backup changed during confirmation. Skipping $target." >&2
-      return 1
-    fi
-    # Pass the bin directory explicitly. Neither final filename may act as a directory.
-    ln -P ./tmux "$stage/tmux.bak" || return 1
-    ln -P "$stage/tmux.bak" ./ || return 1
-    mv -f "$executable" ./ || return 1
+# Compute the relative link even when bin points to a different filesystem.
+function local_opt_path() {
+  local bin opt up=""
+  bin=$(cd -P "$1/bin" && pwd -P) || return 1
+  opt=$(cd -P "$1/opt" && pwd -P) || return 1
+  [[ "$bin" != "$opt" ]] || return 1
+  while [[ "$opt/" != "$bin/"* ]]; do
+    bin=${bin%/*}
+    up+="../"
+  done
+  if [[ "$bin" == "$opt" ]]; then
+    printf '%s\n' "${up%/}"
   else
-    ln "$executable" ./ || return 1
+    printf '%s%s\n' "$up" "${opt#"$bin"/}"
   fi
-  clprint info "Installed tmux at $target."
 }
+
+# Install a complete directory. Only publish links after all names have been checked.
+function install_local_payload() {
+  local tool=$1 prefix=$2 payload=$3 relative=$4
+  local destination="$prefix/opt/$tool" bin="$prefix/bin" opt_path path name extra
+  local commands=("$relative") extras=() linked=()
+  case "$tool" in
+    node) extras=(npm npx corepack) ;;
+    yazi) extras=(ya) ;;
+    uv) extras=(uvx) ;;
+  esac
+  for extra in "${extras[@]}"; do
+    path="${relative%/*}/$extra"
+    [[ "$relative" == */* ]] || path=$extra
+    if [[ -f "$payload/$path" && -x "$payload/$path" ]]; then
+      commands+=("$path")
+    elif [[ "$extra" == npm ]]; then
+      clprint error "Expected npm alongside node in the downloaded archive." >&2
+      return 1
+    fi
+  done
+  for path in "${commands[@]}"; do
+    name=${path##*/}
+    if [[ -e "$bin/$name" || -L "$bin/$name" ]]; then
+      clprint error "Cannot install $tool: $bin/$name already exists." >&2
+      return 1
+    fi
+  done
+  opt_path=$(local_opt_path "$prefix") || return 1
+  mkdir "$destination" || return 1
+  if ! mv "$payload"/* "$destination/"; then
+    mv "$destination" "$payload.rollback" || clprint error "Could not roll back $destination." >&2
+    return 1
+  fi
+  for path in "${commands[@]}"; do
+    name=${path##*/}
+    if [[ -x "$destination/$path" ]] && ln -s "$opt_path/$tool/$path" "$bin/"; then
+      linked+=("$path")
+    else
+      for path in "${linked[@]}"; do
+        name=${path##*/}
+        if [[ -L "$bin/$name" && "$bin/$name" -ef "$destination/$path" ]]; then
+          unlink "$bin/$name" || clprint error "Could not remove $bin/$name." >&2
+        fi
+      done
+      mv "$destination" "$payload.rollback" || clprint error "Could not roll back $destination." >&2
+      return 1
+    fi
+  done
+  clprint info "Installed $tool at $destination."
+}
+
+# For an existing opt install, keep the entry link and replace only the binary.
+# For legacy bin installs, copy the old binary before publishing the new link.
+function upgrade_local_tmux() (
+  local executable=$1 prefix=$2 stage=$3
+  local bin="$prefix/bin" destination="$prefix/opt/tmux"
+  local target="$bin/tmux" backup="$destination/tmux.bak" identity resolved opt_path temp
+  local stat_args=(-c '%d:%i:%Z')
+  [[ "$(uname -s)" == Darwin ]] && stat_args=(-f '%d:%i:%c')
+  opt_path=$(local_opt_path "$prefix") || return 1
+  if [[ -e "$destination" || -L "$destination" ]]; then
+    target="$destination/tmux"
+    if [[ -L "$destination" || -L "$target" || ! -L "$bin/tmux" || ! "$bin/tmux" -ef "$target" ||
+          "$(readlink "$bin/tmux")" != "$opt_path/tmux/tmux" ]]; then
+      clprint error "Conflicting tmux installation at $destination." >&2
+      return 1
+    fi
+  fi
+  cd -P "${target%/*}" || return 1
+  if [[ ! -f ./tmux || ! -x ./tmux || -e "$backup" || -L "$backup" || -e "$bin/tmux.bak" || -L "$bin/tmux.bak" ]]; then
+    clprint error "Cannot safely replace $target. Check $bin/tmux.bak and $backup." >&2
+    return 1
+  fi
+  identity=$(stat "${stat_args[@]}" ./tmux "$bin/tmux") || return 1
+  resolved=$(stat -L "${stat_args[@]}" ./tmux "$prefix/opt" "$executable") || return 1
+  ask_confirmation "Back up $target to $backup and replace it?" || return 2
+  if [[ ! . -ef "${target%/*}" || ! ./tmux -ef "$bin/tmux" || ! -f ./tmux || ! -x ./tmux ||
+        -e "$backup" || -L "$backup" || -e "$bin/tmux.bak" || -L "$bin/tmux.bak" ||
+        "$(stat "${stat_args[@]}" ./tmux "$bin/tmux")" != "$identity" ||
+        "$(stat -L "${stat_args[@]}" ./tmux "$prefix/opt" "$executable")" != "$resolved" ]]; then
+    clprint error "Target or backup changed during confirmation. Skipping $target." >&2
+    return 1
+  fi
+  if [[ "$target" == "$destination/tmux" ]]; then
+    ln ./tmux "$stage/tmux.bak" && ln "$stage/tmux.bak" ./ || return 1
+    if ! mv -f "$executable" ./; then
+      [[ ./tmux.bak -ef ./tmux ]] && unlink ./tmux.bak
+      return 1
+    fi
+  else
+    temp=$(mktemp -d ./.tmux.XXXXXX) || return 1
+    trap 'rm -rf -- "$temp"' EXIT
+    ln -s "$opt_path/tmux/tmux" "$temp/tmux" || return 1
+    mkdir "$destination" || return 1
+    if ! cp -pL ./tmux "$backup" || ! mv "$executable" "$destination/" || ! mv -f "$temp/tmux" ./; then
+      mv "$destination" "$stage/rollback" || clprint error "Could not roll back $destination." >&2
+      return 1
+    fi
+  fi
+  clprint info "Updated tmux. Previous binary: $backup."
+)
 
 function install_tool_archive() (
   local tool=$1 prefix=$2 local_archive=$3 redownload=$4
   local minimum=${5:-} automatic=${6:-0} version
-  local destination="$prefix/$tool"
+  local destination="$prefix/opt/$tool"
   local link="$prefix/bin/$tool"
   local downloads="$HOME/Downloads"
   local archive stage payload executable answer candidate
@@ -224,20 +315,11 @@ function install_tool_archive() (
     clprint error "Cannot install $tool because '$destination' or '$link' already exists." >&2
     return 1
   fi
-  if [[ "$tool" == node && ( -e "$prefix/bin/npm" || -L "$prefix/bin/npm" ) ]]; then
-    clprint error "Cannot install Node.js because '$prefix/bin/npm' already exists." >&2
-    return 1
-  fi
-
-  mkdir -p "$prefix/bin" || return 1
-  local stage_parent="$prefix"
-  if [[ "$tool" == tmux ]]; then
-    # Pin the destination directory for staging, replacement and cleanup in this subshell.
-    cd -P "$prefix/bin" || return 1
-    stage_parent=.
-  fi
-  stage=$(mktemp -d "$stage_parent/.$tool.XXXXXX") || return 1
-  trap 'rm -rf -- "$stage"' EXIT
+  mkdir -p "$prefix/bin" "$prefix/opt" || return 1
+  # Keep cleanup anchored here even if opt is renamed during confirmation.
+  cd -P "$prefix/opt" || return 1
+  stage=$(mktemp -d "$PWD/.$tool.XXXXXX") || return 1
+  trap 'rm -rf -- "./${stage##*/}"' EXIT
   payload="$stage/extracted"
   mkdir "$payload" || return 1
   case "$archive" in
@@ -269,30 +351,15 @@ function install_tool_archive() (
     fi
   fi
   if [[ "$tool" == tmux ]]; then
-    install_tmux_binary "$executable" "$link" "$stage"
-    return
-  fi
-  if [[ "$tool" == node && ! -x "$payload/bin/npm" ]]; then
-    clprint error "Expected npm in '$archive'." >&2
-    return 1
-  fi
-
-  local executable_path="${executable#"$payload"/}"
-  mkdir "$destination" || return 1
-  if ! mv "$payload"/* "$destination/" || ! {
-    clprint info "Linking: $destination/$executable_path -> $link"
-    ln -s "../$tool/$executable_path" "$link"
-  }; then
-    mv "$destination" "$stage/rollback" || clprint error "Could not roll back '$destination'." >&2
-    return 1
-  fi
-  if [[ "$tool" == node ]]; then
-    clprint info "Linking: $destination/bin/npm -> $prefix/bin/npm"
-    if ! ln -s "../$tool/bin/npm" "$prefix/bin/npm"; then
-      unlink "$link"
-      mv "$destination" "$stage/rollback" || clprint error "Could not roll back '$destination'." >&2
-      return 1
+    if [[ -e "$link" || -L "$link" ]]; then
+      upgrade_local_tmux "$executable" "$prefix" "$stage"
+      return
+    fi
+    if [[ "$executable" != "$payload/tmux" ]]; then
+      [[ ! -e "$payload/tmux" && ! -L "$payload/tmux" ]] || return 1
+      mv "$executable" "$payload/" || return 1
+      executable="$payload/tmux"
     fi
   fi
-  clprint info "Installed $tool at '$destination'."
+  install_local_payload "$tool" "$prefix" "$payload" "${executable#"$payload"/}"
 )
