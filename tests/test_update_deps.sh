@@ -29,7 +29,7 @@ function setup() {
   bin="$home/.local/bin"
   opt="$home/.local/opt"
   mkdir -p "$commands" "$bin" "$opt" "$home/files"
-  local utilities=(make bash mkdir dirname tr awk cat cp mv mktemp rm tar gzip chmod find ln jq stat)
+  local utilities=(make bash mkdir dirname tr awk cat cp mv mktemp rm tar gzip chmod find ln jq)
   for name in "${utilities[@]}" readlink realpath unlink id sha256sum; do
     ln -s "$(command -v "$name")" "$commands/$name"
   done
@@ -46,7 +46,9 @@ case "${!#}" in
     if [[ -f "$HOME/manifest-error" ]]; then exit 22; fi
     if [[ -f "$HOME/manifest" ]]; then cat "$HOME/manifest"; exit; fi
     echo "$(sha256sum < "$HOME/node.tar.gz" | awk '{print $1}')  node-v24.1.0-linux-x64.tar.gz" ;;
-  */node-v24.1.0-linux-x64.tar.gz) cp "$HOME/node.tar.gz" "$4" ;;
+  */node-v24.1.0-linux-x64.tar.gz)
+    [[ ! -f "$HOME/download-error" ]] || exit 22
+    cp "$HOME/node.tar.gz" "$4" ;;
   *tmux-builds/releases/latest)
     echo '{"tag_name":"v3.8a","assets":[{"name":"tmux-3.8a-linux-x86_64.tar.gz",'\
       '"browser_download_url":"https://github.com/test/tmux"}]}'
@@ -67,16 +69,30 @@ EOF
 
 function update() {
   local result=0
-  printf '%s' "$1" | env -i HOME="$home" PATH="$commands" make update_deps > "$home/out" 2>&1 || result=$?
+  printf '%s' "$1" | env -i HOME="$home" PATH="$commands" "${@:3}" make update_deps > "$home/out" 2>&1 || result=$?
   if [[ $result != "${2:-0}" ]]; then cat "$home/out" "$home/log"; exit 1; fi
 }
+
+function check_no_backup() (
+  shopt -s nullglob
+  local leftovers=("$1/.$2."{backup,rollback,update}.*)
+  [[ ${#leftovers[@]} == 0 ]]
+)
 
 setup layout
 mkdir "$opt/bat"
 binary "$opt/bat/bat" 'bat 1.0'
 ln -s ../opt/bat/bat "$bin/bat"
-update $'y\n'
+echo inside > "$opt/bat/bat.bak"
+echo outside > "$opt/bat.bak"
+update $'n\n'
+[[ $(cat "$opt/bat/bat.bak") == inside && $("$bin/bat") == 'bat 1.0' ]]
+update $'\n'
 [[ $("$bin/bat" --version) == "bat 2.0.0" && $(readlink "$bin/bat") == ../opt/bat/bat ]]
+grep -Fq 'including .bak files' "$home/out"
+grep -Fq '[Y/n]' "$home/out"
+[[ ! -e "$opt/bat/bat.bak" && $(cat "$opt/bat.bak") == outside ]]
+check_no_backup "$opt" bat
 update $'y\n'
 [[ $(grep -c 'curl -fL' "$home/log") == 1 ]]
 echo 'layout and idempotence OK'
@@ -86,16 +102,21 @@ binary "$commands/bat" 'bat 1.0'
 update $'y\nn\n'
 [[ -x "$commands/bat" && ! -e "$opt/bat" ]]
 grep -Fq "$commands/bat" "$home/out"
-update $'y\ny\n'
+update $'\n\n'
 [[ ! -e "$commands/bat" && -L "$bin/bat" ]]
-compgen -G "$commands/.bat.backup.*/bat" >/dev/null
-echo 'external confirmation and backup OK'
+check_no_backup "$commands" bat
+echo 'external confirmation and cleanup OK'
 
 setup symlink
 binary "$home/original" 'bat 1.0'
 ln -s "$home/original" "$bin/bat"
-update $'y\ny\n'
+update ''
+update $'n\n'
+[[ $(readlink "$bin/bat") == "$home/original" && ! -e "$opt/bat" ]]
+update $'\n'
 [[ $("$home/original") == 'bat 1.0' && $("$bin/bat") == 'bat 2.0.0' ]]
+[[ $(grep -Fc '[Y/n]' "$home/out") == 1 ]]
+check_no_backup "$bin" bat
 echo 'symlink target preserved OK'
 
 setup no-asset
@@ -113,14 +134,44 @@ update $'y\ny\n' 2
 [[ -x "$commands/bat" && ! -e "$opt/bat" ]]
 echo 'bad download preserved original OK'
 
-setup rollback
+setup failed-download
+mkdir "$opt/bat"
+binary "$opt/bat/bat" 'bat 1.0'
+ln -s ../opt/bat/bat "$bin/bat"
+echo inside > "$opt/bat/bat.bak"
+mv "$home/bat.tar.gz" "$home/unavailable"
+update $'\n' 2
+[[ $("$bin/bat") == 'bat 1.0' && $(cat "$opt/bat/bat.bak") == inside ]]
+check_no_backup "$opt" bat
+echo 'failed download keeps old directory OK'
+
+setup failed-verification
 binary "$bin/bat" 'bat 1.0'
 echo '[[ $0 == *.update.* ]] || exit 1' >> "$home/files/bat"
 tar czf "$home/bat.tar.gz" -C "$home/files" bat
 update $'y\ny\n' 2
-[[ $("$bin/bat") == 'bat 1.0' && ! -e "$opt/bat" ]]
-grep -q 'Backup:' "$home/out"
-echo 'rollback OK'
+[[ -L "$bin/bat" && -f "$opt/bat/bat" ]]
+grep -Fq 'Reinstall if needed' "$home/out"
+grep -Fq 'Failed to update: bat' "$home/out"
+check_no_backup "$bin" bat
+check_no_backup "$opt" bat
+echo 'post-install failure reported without rollback OK'
+
+setup different-target
+binary "$bin/bat" 'bat 1.0'
+binary "$home/other" 'bat 1.5'
+cat >> "$home/files/bat" <<'EOF'
+if [[ $0 == "$HOME/.local/bin/bat" ]]; then
+  ln -s "$HOME/other" "$HOME/replacement"
+  mv "$HOME/replacement" "$0"
+  exit 1
+fi
+EOF
+tar czf "$home/bat.tar.gz" -C "$home/files" bat
+update $'\n' 2
+[[ -L "$bin/bat" && $(readlink "$bin/bat") == "$home/other" && $("$bin/bat") == 'bat 1.5' ]]
+check_no_backup "$bin" bat
+echo 'post-install failure leaves unrelated link intact OK'
 
 setup apt
 binary "$commands/batcat" 'bat 1.0'
@@ -141,6 +192,55 @@ update $'y\ny\ny\n'
 grep -q 'apt-get install --only-upgrade --no-remove git$' "$home/log"
 [[ -x "$commands/batcat" && -L "$bin/bat" ]]
 echo 'APT package upgrade and local fallback OK'
+
+for scenario in old missing compatible local; do
+  setup "apt-tmux-$scenario"
+  binary "$commands/tmux" 'tmux 3.2a'
+  binary "$home/files/tmux" 'tmux 3.8a'
+  tar czf "$home/tmux.tar.gz" -C "$home/files" tmux
+  case "$scenario" in
+    missing) echo '(none)' > "$home/candidate" ;;
+    compatible) echo '1:3.8a-1' > "$home/candidate" ;;
+    local) echo '3.2a-4ubuntu0.4' > "$home/candidate"; binary "$bin/tmux" 'tmux 3.8a' ;;
+    old) echo '1:3.2a-4ubuntu0.4' > "$home/candidate" ;;
+  esac
+  stub dpkg-query <<'EOF'
+case "$1" in
+  -W) echo 'tmux installed 3.2a-4ubuntu0.2' ;;
+  -S) [[ $2 == "$HOME/commands/tmux" ]] || exit 1; echo "tmux: $2" ;;
+esac
+EOF
+  stub apt-cache <<'EOF'
+printf 'tmux:\n  Candidate: %s\n' "$(cat "$HOME/candidate")"
+EOF
+  stub dpkg <<'EOF'
+case "$3" in
+  ge) [[ $2 == 3.8a-1 && $4 == 3.8 ]] ;;
+  gt) exit 0 ;;
+esac
+EOF
+  stub apt-get <<'EOF'
+[[ $1 == install ]] || exit 1
+printf '#!/bin/bash\necho tmux 3.8a\n' > "$HOME/commands/tmux"
+EOF
+  if [[ $scenario == compatible ]]; then
+    update $'\ny\n'
+    grep -Fq 'apt-get install --only-upgrade --no-remove tmux' "$home/log"
+    [[ ! -e "$bin/tmux" && $("$commands/tmux") == 'tmux 3.8a' ]]
+  else
+    update $'\n\n'
+    if grep -Eq '^apt-get ' "$home/log" || grep -Fq 'Upgrade with apt-get' "$home/out"; then exit 1; fi
+    [[ $("$commands/tmux") == 'tmux 3.2a' && $("$bin/tmux") == 'tmux 3.8a' ]]
+    if [[ $scenario == local ]]; then
+      if grep -q 'curl -fL' "$home/log"; then exit 1; fi
+    else
+      [[ -L "$bin/tmux" ]]
+      grep -Fq 'tmux/tmux-builds/releases/latest' "$home/log"
+    fi
+  fi
+  grep -Fq 'Refresh APT package lists before checking? [y/N]' "$home/out"
+  echo "APT tmux $scenario OK"
+done
 
 setup arch
 binary "$commands/lazygit" 'lazygit 1.0'
@@ -225,27 +325,125 @@ binary "$opt/tmux/tmux" 'tmux 3.8'
 ln -s ../opt/tmux/tmux "$bin/tmux"
 binary "$home/files/tmux" 'tmux 3.8a'
 tar czf "$home/tmux.tar.gz" -C "$home/files" tmux
-touch "$bin/tmux.bak"
-update $'y\ny\n' 2
-[[ $("$bin/tmux") == 'tmux 3.8' && -f "$bin/tmux.bak" ]]
-mv "$bin/tmux.bak" "$home/old-backup"
-update $'y\ny\n'
-[[ $("$bin/tmux") == 'tmux 3.8a' && $("$opt/tmux/tmux.bak") == 'tmux 3.8' ]]
-echo 'tmux lettered version and backup OK'
+update $'n\n'
+[[ $("$bin/tmux") == 'tmux 3.8' ]]
+update $'\n'
+[[ $("$bin/tmux") == 'tmux 3.8a' && ! -e "$opt/tmux/tmux.bak" && ! -e "$bin/tmux.bak" ]]
+[[ $(grep -Fc '[Y/n]' "$home/out") == 1 ]]
+binary "$opt/tmux/tmux" 'tmux 3.8'
+echo old > "$bin/tmux.bak"
+echo older > "$opt/tmux/tmux.bak"
+update $'\n'
+[[ $("$bin/tmux") == 'tmux 3.8a' && $(cat "$bin/tmux.bak") == old && $(cat "$opt/tmux/tmux.bak") == older ]]
+echo 'tmux lettered version and legacy backups preserved OK'
+
+setup tmux-replace-failure
+mkdir "$opt/tmux"
+binary "$opt/tmux/tmux" 'tmux 3.7'
+ln -s ../opt/tmux/tmux "$bin/tmux"
+echo keep > "$opt/tmux/tmux.bak"
+binary "$home/files/tmux" 'tmux 3.8a'
+tar czf "$home/tmux.tar.gz" -C "$home/files" tmux
+mv "$commands/mv" "$commands/real-mv"
+stub mv <<'EOF'
+if [[ $PWD == "$HOME/.local/opt/tmux" ]]; then
+  echo failed > "$HOME/replace-failed"
+  exit 1
+fi
+exec real-mv "$@"
+EOF
+update $'\n' 2
+[[ -f "$home/replace-failed" && -L "$bin/tmux" && $("$bin/tmux") == 'tmux 3.7' ]]
+[[ $(cat "$opt/tmux/tmux.bak") == keep && ! -e "$bin/tmux.bak" ]]
+echo 'tmux failed replacement preserves previous executable and backup OK'
+
+setup enhance-tmux
+binary "$bin/tmux" 'tmux 3.7'
+binary "$home/files/tmux" 'tmux 3.8a'
+tar czf "$home/tmux.tar.gz" -C "$home/files" tmux
+for name in yazi dust lazygit eza bat zoxide starship delta uv git; do binary "$commands/$name" mock; done
+printf 'y\n\nn\n' | env -i HOME="$home" PATH="$commands" make enhance LOCAL=1 > "$home/out" 2>&1 && exit 1
+[[ $("$bin/tmux") == 'tmux 3.7' && ! -e "$opt/tmux" ]]
+printf 'y\n\n\n' | env -i HOME="$home" PATH="$commands" make enhance LOCAL=1 > "$home/out" 2>&1
+grep -Fq 'without keeping a backup? [Y/n]' "$home/out"
+[[ -L "$bin/tmux" && $("$bin/tmux") == 'tmux 3.8a' && ! -e "$opt/tmux/tmux.bak" && ! -e "$bin/tmux.bak" ]]
+echo 'enhance tmux default replacement without backup OK'
 
 setup node
 mkdir -p "$opt/node/bin" "$opt/node/lib/node_modules/demo" "$home/node/bin" "$home/node/lib/node_modules/npm"
+mkdir -p "$opt/node/lib/node_modules/@scope/pkg"
+mkdir -p "$opt/dev/demo" "$opt/dev/scoped"
+binary "$opt/dev/demo/tool" linked
+binary "$opt/dev/scoped/tool" linked-scoped
+ln -s ../../../dev/demo "$opt/node/lib/node_modules/dev"
+ln -s ../../../../dev/scoped "$opt/node/lib/node_modules/@scope/dev"
+ln -s ../lib/node_modules/dev/tool "$opt/node/bin/dev"
+ln -s ../lib/node_modules/@scope/dev/tool "$opt/node/bin/dev-scoped"
+[[ $("$opt/node/bin/dev") == linked && $("$opt/node/bin/dev-scoped") == linked-scoped ]]
 binary "$opt/node/bin/node" v22.0.0
 binary "$opt/node/lib/node_modules/demo/tool" demo
+binary "$opt/node/lib/node_modules/@scope/pkg/tool" scoped
+binary "$opt/node/bin/node.old" obsolete
+ln -s ../../bin "$opt/node/lib/node_modules/obsolete"
+ln -s ../lib/node_modules/obsolete/node.old "$opt/node/bin/obsolete"
+echo notes > "$opt/node/bin/notes.txt"
+echo old > "$opt/node/bin/node.bak"
 ln -s ../lib/node_modules/demo/tool "$opt/node/bin/demo"
+ln -s "$opt/node/lib/node_modules/@scope/pkg/tool" "$opt/node/bin/scoped"
+ln -s ../lib/node_modules/demo/tool "$opt/node/bin/npm"
+ln -s ../lib/node_modules/demo/missing "$opt/node/bin/broken"
+ln -s node "$opt/node/bin/alias"
+ln -s ../lib/node_modules/../../bin/node "$opt/node/bin/escape"
 ln -s ../opt/node/bin/node "$bin/node"
 binary "$home/node/bin/node" v24.1.0
 binary "$home/node/lib/node_modules/npm/npm-cli.js" 'npm 11.0.0'
 ln -s ../lib/node_modules/npm/npm-cli.js "$home/node/bin/npm"
 tar czf "$home/node.tar.gz" -C "$home" node
+update $'n\n'
+[[ $("$bin/node") == v22.0.0 && $("$opt/node/bin/node.old") == obsolete && $(cat "$opt/node/bin/notes.txt") == notes ]]
+touch "$home/download-error"
+update $'y\n' 2
+grep -Fq '/node-v24.1.0-linux-x64.tar.gz' "$home/log"
+[[ $("$bin/node") == v22.0.0 && $("$opt/node/bin/demo") == demo && $(cat "$opt/node/bin/notes.txt") == notes ]]
+mv "$home/download-error" "$home/download-restored"
+echo 'Node.js cancellation and download failure preserve old files OK'
 update $'y\n'
 [[ $("$bin/node") == v24.1.0 && $("$bin/npm") == 'npm 11.0.0' && $("$opt/node/bin/demo") == demo ]]
+[[ -L "$opt/node/bin/demo" && -L "$opt/node/bin/scoped" && $("$opt/node/bin/scoped") == scoped ]]
+[[ $(readlink "$opt/node/bin/scoped") == ../lib/node_modules/@scope/pkg/tool ]]
+[[ $(readlink "$opt/node/lib/node_modules/dev") == ../../../dev/demo ]]
+[[ $(readlink "$opt/node/lib/node_modules/@scope/dev") == ../../../../dev/scoped ]]
+[[ "$opt/node/bin/dev" -ef "$opt/dev/demo/tool" && "$opt/node/bin/dev-scoped" -ef "$opt/dev/scoped/tool" ]]
+[[ $("$opt/node/bin/dev") == linked && $("$opt/node/bin/dev-scoped") == linked-scoped ]]
+echo 'relative npm link packages and scoped commands OK'
+for name in node.bak node.old notes.txt broken alias escape obsolete; do
+  [[ ! -e "$opt/node/bin/$name" && ! -L "$opt/node/bin/$name" ]]
+done
 echo 'Node.js checksum, npm and global commands OK'
+
+for scenario in direct alias custom bin; do
+  setup "nvm-$scenario"
+  root="$home/.nvm"
+  if [[ $scenario == custom || $scenario == bin ]]; then root="$home/node-manager"; fi
+  nvm_bin="$root/versions/node/v22.0.0/bin"
+  mkdir -p "$nvm_bin" "$home/node/bin"
+  binary "$nvm_bin/node" v22.0.0
+  binary "$home/node/bin/node" v24.1.0
+  binary "$home/node/bin/npm" 'npm 11.0.0'
+  tar czf "$home/node.tar.gz" -C "$home" node
+  ln -s "${nvm_bin%/bin}" "$home/node-current"
+  extra=()
+  case $scenario in
+    direct) commands="$nvm_bin:$commands" ;;
+    custom) ln -s "$root" "$home/custom"; extra=("NVM_DIR=$home/custom") ;;
+    bin) extra=("NVM_BIN=$nvm_bin") ;;
+  esac
+  if [[ $scenario != direct ]]; then commands="$home/node-current/bin:$commands"; fi
+  update $'\n\n' 0 "${extra[@]}"
+  [[ $("$nvm_bin/node") == v22.0.0 && $("$bin/node") == v24.1.0 ]]
+  grep -Fq 'Keeping the NVM installation' "$home/out"
+  echo "NVM $scenario executable preserved OK"
+done
 
 setup newer
 binary "$commands/bat" 'bat 3.0.0-dev+abc'
@@ -361,63 +559,50 @@ grep -q 'Failed to update: rg fd' "$home/out"
 [[ -x "$bin/rg" && -x "$commands/fd" && $("$bin/bat") == 'bat 2.0.0' ]]
 echo 'version failures reported independently OK'
 
-for step in backup publish occupied; do
+for step in before-delete after-delete publish link; do
   setup "interrupt-$step"
   binary "$bin/bat" 'bat 1.0'
   echo "$step" > "$home/step"
   mv "$commands/mv" "$commands/real-mv"
   stub mv <<'EOF'
 real-mv "$@" || exit 1
-case "$(cat "$HOME/step"):$1" in
-  backup:"$HOME/.local/bin/bat") kill -TERM "$PPID" ;;
-  publish:*/.bat.update.*/opt/bat) kill -TERM "$PPID" ;;
-  occupied:"$HOME/.local/bin/bat") echo keep > "$1"; kill -TERM "$PPID" ;;
-esac
-EOF
-  update $'y\ny\n' 2
-  if [[ $step == occupied ]]; then
-    [[ $(cat "$bin/bat") == keep ]]
-    grep -q 'restore manually' "$home/out"
-    [[ $("$bin"/.bat.backup.*/bat) == 'bat 1.0' ]]
-  else
-    [[ $("$bin/bat") == 'bat 1.0' && ! -e "$opt/bat" ]]
-  fi
-  echo "interrupt $step OK"
-done
-
-# Single-instance rollback compares targets. Recreating an identical link is out of scope.
-setup different-target
-binary "$bin/bat" 'bat 1.0'
-binary "$home/other" 'bat 1.5'
-cat >> "$home/files/bat" <<'EOF'
-if [[ $0 == "$HOME/.local/bin/bat" ]]; then
-  ln -s "$HOME/other" "$HOME/replacement"
-  mv "$HOME/replacement" "$0"
-  exit 1
-fi
-EOF
-tar czf "$home/bat.tar.gz" -C "$home/files" bat
-update $'y\ny\n' 2
-[[ -L "$bin/bat" && $(readlink "$bin/bat") == "$home/other" && $("$bin/bat") == 'bat 1.5' ]]
-backup=("$bin"/.bat.backup.*/bat)
-[[ $("${backup[0]}") == 'bat 1.0' ]]
-grep -Fq "restore manually from ${backup[0]}" "$home/out"
-echo 'rollback preserves link to different target OK'
-
-setup interrupt-link
-binary "$bin/bat" 'bat 1.0'
-mv "$commands/stat" "$commands/unused-stat"
-mv "$commands/ln" "$commands/real-ln"
-stub ln <<'EOF'
-real-ln "$@" || exit 1
-if [[ ${!#} == "$HOME/.local/bin/" ]]; then
-  echo linked > "$HOME/interrupted"
+if [[ $1 == */.bat.update.*/opt/bat && $(cat "$HOME/step") == publish ]]; then
   kill -TERM "$PPID"
 fi
 EOF
-update $'y\ny\n' 2
-[[ -f "$home/interrupted" && ! -L "$bin/bat" && $("$bin/bat") == 'bat 1.0' && ! -e "$opt/bat" ]]
-echo 'interrupt after link creation restores original without stat OK'
+  mv "$commands/unlink" "$commands/real-unlink"
+  stub unlink <<'EOF'
+if [[ $(cat "$HOME/step") == before-delete ]]; then kill -TERM "$PPID"; exit 1; fi
+real-unlink "$@" || exit 1
+if [[ $(cat "$HOME/step") == after-delete ]]; then kill -TERM "$PPID"; fi
+EOF
+  mv "$commands/ln" "$commands/real-ln"
+  stub ln <<'EOF'
+real-ln "$@" || exit 1
+if [[ ${!#} == "$HOME/.local/bin/" && $(cat "$HOME/step") == link ]]; then kill -TERM "$PPID"; fi
+EOF
+  update $'\n' 2
+  case $step in
+    before-delete) [[ $("$bin/bat") == 'bat 1.0' && ! -e "$opt/bat" ]] ;;
+    after-delete) [[ ! -e "$bin/bat" && ! -e "$opt/bat" ]] ;;
+    publish) [[ ! -e "$bin/bat" && $("$opt/bat/bat") == 'bat 2.0.0' ]] ;;
+    link) [[ -L "$bin/bat" && $("$bin/bat") == 'bat 2.0.0' ]] ;;
+  esac
+  check_no_backup "$bin" bat
+  check_no_backup "$opt" bat
+  echo "interrupt $step without rollback OK"
+done
+
+setup nested-bin
+mkdir -p "$opt/bat/bin"
+binary "$opt/bat/bat" 'bat 1.0'
+mv "$bin" "$home/empty"
+ln -s "$opt/bat/bin" "$bin"
+ln -s ../bat "$bin/bat"
+echo keep > "$bin/other"
+update $'\n' 2
+[[ $("$bin/bat") == 'bat 1.0' && $(cat "$bin/other") == keep ]]
+echo 'refuse removing directory containing bin OK'
 
 setup partial-links
 mkdir -p "$opt/node/bin" "$home/node/bin"
@@ -427,6 +612,12 @@ binary "$home/node/bin/node" v24.1.0
 binary "$home/node/bin/npm" 'npm 11.0.0'
 binary "$home/node/bin/npx" 'npx 11.0.0'
 tar czf "$home/node.tar.gz" -C "$home" node
+binary "$bin/npx" unrelated
+update $'\n' 2
+[[ $("$bin/npx") == unrelated && $("$bin/node") == v22.0.0 && ! -e "$bin/npm" ]]
+grep -Fq "Unrelated command already exists: $bin/npx" "$home/out"
+mv "$bin/npx" "$home/unrelated"
+echo 'companion command conflict detected before removal OK'
 mv "$commands/ln" "$commands/real-ln"
 stub ln <<'EOF'
 if [[ ${!#} == "$HOME/.local/bin/" && $2 == */npx ]]; then
@@ -437,6 +628,8 @@ fi
 exec real-ln "$@"
 EOF
 update $'y\n' 2
-[[ $(cat "$home/second-link") == yes && ! -L "$bin/npm" && ! -L "$bin/npx" ]]
-[[ -L "$bin/node" && $("$bin/node") == v22.0.0 ]]
-echo 'partial link creation rolls back new entries and restores old directory OK'
+[[ $(cat "$home/second-link") == yes && -L "$bin/npm" && ! -L "$bin/npx" ]]
+[[ -L "$bin/node" && $("$bin/node") == v24.1.0 && $("$bin/npm") == 'npm 11.0.0' ]]
+grep -Fq 'Reinstall if needed' "$home/out"
+check_no_backup "$opt" node
+echo 'partial link failure reported without restoring old version OK'

@@ -14,7 +14,7 @@ function package_available() {
       policy=$(LC_ALL=C apt-cache policy "$package") || return 1
       candidate=$(awk '$1 == "Candidate:" { print $2; exit }' <<< "$policy")
       [[ -n "$candidate" && "$candidate" != "(none)" ]] || return 1
-      [[ "$package" != tmux ]] || dpkg --compare-versions "${candidate#*:}" ge "$TMUX_MINIMUM"
+      [[ "$package" != tmux ]] || apt_tmux_compatible "$candidate"
       ;;
   esac
 }

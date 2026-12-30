@@ -165,6 +165,10 @@ function upgrade_packages() {
   for p in "${selected[@]}"; do
     current=$(awk -v p="$p" '$1==p {print $2; exit}' <<< "$inventory")
     read -r candidate source <<< "$(awk -v p="$p" '$1==p {print $2,$3; exit}' <<< "$updates")"
+    if [[ "$manager" == apt-get && "$p" == tmux ]] && ! apt_tmux_compatible "$candidate"; then
+      clprint info "APT has no tmux >= $TMUX_MINIMUM. Checking tmux/tmux-builds instead."
+      continue
+    fi
     if [[ "$source" == apt-get ]]; then
       status=0
       dpkg --compare-versions "$candidate" gt "$current" || status=$?
@@ -236,116 +240,122 @@ function stage_release() {
 
 # Preserve npm globals and their command links when replacing a local Node distribution.
 function keep_node_globals() (
-  local old=$1 new=$2 dir file
-  shopt -s nullglob dotglob
+  local old=$1 new=$2 dir file target package resolved
+  shopt -s nullglob
   for dir in lib/node_modules bin; do
     [[ -d "$old/$dir" ]] || continue
     [[ -d "$new/$dir" && ! -L "$new/$dir" ]] || return 1
     for file in "$old/$dir/"*; do
+      [[ "$file" == *.bak ]] && continue
       [[ -e "$new/$dir/${file##*/}" || -L "$new/$dir/${file##*/}" ]] && continue
-      cp -pPR "$file" "$new/$dir/" || return 1
+      if [[ "$dir" == lib/node_modules ]]; then
+        [[ -d "$file" ]] || continue
+        cp -pPR "$file" "$new/$dir/" || return 1
+      else
+        [[ -L "$file" && -f "$file" && -x "$file" ]] || continue
+        target=$(readlink "$file") || return 1
+        case "$target" in
+          ../lib/node_modules/*/*) target=${target#../} ;;
+          "$old"/lib/node_modules/*/*) target=${target#"$old"/} ;;
+          *) continue ;;
+        esac
+        [[ "$target" != */../* ]] || continue
+        if [[ ! -f "$new/$target" || ! -x "$new/$target" ]]; then
+          # A relative npm link resolves again once the staged tree is back at the original path.
+          [[ "$target" =~ ^(lib/node_modules/(@[^/]+/)?[^/]+)/ ]] || continue
+          package=${BASH_REMATCH[1]}
+          [[ -L "$old/$package" && -L "$new/$package" ]] || continue
+          [[ "$(readlink "$old/$package")" == "$(readlink "$new/$package")" ]] || continue
+          resolved=$(realpath "$file") || return 1
+          [[ "$resolved" != "$old/"* ]] || continue
+        fi
+        ln -s "../$target" "$new/bin/${file##*/}" || return 1
+      fi
     done
   done
 )
 
-# An upgrade is staged in opt. Keep old files outside the staging directory for rollback.
-function rollback_update() {
-  local i file
-  trap '' INT TERM HUP
-  for (( i=created-1; i>=0; i-- )); do
-    file=${paths[i]}
-    [[ -L "$file" ]] || continue
-    if [[ "$(readlink "$file")" == "${targets[i]}" ]]; then
-      unlink "$file" || clprint warning "Could not remove $file."
-    else
-      clprint warning "Link changed or could not be verified. Keeping $file."
-    fi
-  done
-  # A signal can arrive immediately after mv, before the next statement runs.
-  if [[ "$publishing" == yes && ! -e "$stage/opt/$tool" && -d "$dest" && ! -L "$dest" ]]; then
-    mv "$dest" "$stage/failed" || clprint error "Could not move failed install out of $dest."
+# Resolve the parent directory so PATH aliases cannot hide an NVM installation.
+function is_nvm_node() {
+  local dir=${1%/*} root=${NVM_DIR:-$HOME/.nvm}
+  if [[ "$dir" == "$root"/versions/node/*/bin || "$dir" == */.nvm/versions/node/*/bin ||
+        ( -n "${NVM_BIN:-}" && "$dir" -ef "$NVM_BIN" ) ]]; then
+    return 0
   fi
-  for (( i=${#saved[@]}-1; i>=0; i-- )); do
-    file=${removed[i]}
-    [[ -e "${saved[i]}" || -L "${saved[i]}" ]] || continue
-    if [[ ! -e "$file" && ! -L "$file" ]]; then
-      mv -n "${saved[i]}" "${file%/*}/"
-    fi
-    if [[ -e "${saved[i]}" || -L "${saved[i]}" ]]; then
-      clprint warning "Check $file and restore manually from ${saved[i]}."
-    fi
-  done
+  dir=$(realpath "$dir") || return 1
+  [[ "$dir" == */.nvm/versions/node/*/bin ]] && return 0
+  root=$(realpath "$root/versions/node" 2>/dev/null) || return 1
+  [[ "$dir" == "$root/"*/bin ]]
 }
 
-function publish_update() (
+function publish_update() {
   local tool=$1 prefix=$2 stage=$3 entry=$4 origin=$5 expected=$6
-  local dest="$prefix/opt/$tool" bin="$prefix/bin" path link target opt_path backup i
-  local removed=() saved=() paths=() targets=() created=0 publishing=no interrupted=no
+  local dest="$prefix/opt/$tool" bin="$prefix/bin" path link target opt_path
+  local remove_entries=() targets=()
   mkdir -p "$bin" || return 1
   opt_path=$(local_opt_path "$prefix") || return 1
   if [[ "$origin" == layout ]]; then
+    path=$(realpath "$bin") || return 1
+    if [[ "$path/" == "$dest/"* ]]; then
+      clprint error "Cannot replace $dest because it contains $bin."
+      return 1
+    fi
     if [[ "$tool" == node ]]; then
       keep_node_globals "$dest" "$stage/opt/node" || return 1
     fi
-    removed+=("$dest")
   elif [[ -e "$dest" || -L "$dest" ]]; then
     clprint error "Existing directory does not belong to the active installation: $dest"
     return 1
   fi
+
+  # Check every new command and any conflicting entry before deleting the old installation.
   for link in "$stage/bin/"*; do
     path="$bin/${link##*/}"
     target=$(readlink "$link") || return 1
-    [[ "$target" == "../opt/$tool/"* && "$(realpath "$link")" == "$stage/opt/$tool/"* ]] || return 1
+    [[ -f "$link" && -x "$link" && "$target" == "../opt/$tool/"* &&
+       "$(realpath "$link")" == "$stage/opt/$tool/"* ]] || return 1
+    target="$opt_path/${target#../opt/}"
     if [[ -e "$path" || -L "$path" ]]; then
       if [[ "$origin" == layout && -L "$path" && "$(realpath "$path")" == "$dest/"* ]]; then
-        [[ "$(readlink "$path")" == "$opt_path/${target#../opt/}" ]] && continue
-        removed+=("$path")
+        [[ "$(readlink "$path")" == "$target" ]] && continue
+        remove_entries+=("$path")
       elif [[ "$origin" != external || "$path" != "$entry" ]]; then
         clprint error "Unrelated command already exists: $path"
         return 1
       fi
     fi
-    paths+=("$path")
-    targets+=("$opt_path/${target#../opt/}")
+    targets+=("$target")
   done
   if [[ "$origin" == external ]]; then
     if [[ -w "${entry%/*}" && ( "$(realpath "${entry%/*}")/" == "$(realpath "$HOME")/"* ||
           ( "$EUID" != 0 && -O "$entry" ) ) ]]; then
-      ask_confirmation "Remove only $entry (keep a backup, do not follow symlinks) and use $bin/$tool?" || return 0
+      if [[ "$entry" != "$bin/$tool" ]]; then
+        ask_confirmation "Remove only $entry without a backup and use $bin/$tool?" yes || return 0
+      fi
       [[ -f "$entry" && -x "$entry" ]] || return 1
-      removed+=("$entry")
+      remove_entries+=("$entry")
     else
       clprint warning "Keeping external program outside writable user directories: $entry"
     fi
   fi
-  trap 'rollback_update' EXIT
-  trap 'exit 1' INT TERM HUP
-  for path in "${removed[@]}"; do
-    backup=$(mktemp -d "${path%/*}/.${path##*/}.backup.XXXXXX") || return 1
-    saved+=("$backup/${path##*/}")
-    mv "$path" "$backup/" || return 1
-    clprint info "Backup: $backup/${path##*/}"
+
+  for path in "${remove_entries[@]}"; do
+    unlink "$path" || return 1
   done
-  [[ ! -e "$dest" && ! -L "$dest" ]] || return 1
-  publishing=yes
+  if [[ "$origin" == layout ]]; then
+    rm -rf -- "$dest" || return 1
+  fi
   mv "$stage/opt/$tool" "$prefix/opt/" || return 1
-  # Defer interruption until the new link has been recorded for rollback.
-  trap 'interrupted=yes' INT TERM HUP
-  for (( i=0; i<${#paths[@]}; i++ )); do
-    ln -s "${targets[i]}" "$bin/" || return 1
-    (( created += 1 ))
-    [[ "$interrupted" == no ]] || return 1
+  for target in "${targets[@]}"; do
+    ln -s "$target" "$bin/" || return 1
   done
-  trap 'exit 1' INT TERM HUP
-  [[ "$interrupted" == no ]] || return 1
   for link in "$stage/bin/"*; do
     path="$bin/${link##*/}"
     [[ -f "$path" && -x "$path" && "$(realpath "$path")" == "$dest/"* ]] || return 1
   done
   [[ "$(binary_version "$tool" "$bin/$tool")" == "$expected" ]] || return 1
-  trap - EXIT INT TERM HUP
   clprint info "Updated $tool to $expected. Put $bin first in PATH."
-)
+}
 
 function update_binary() (
   local tool=$1 entry=$2 package=$3 prefix="$HOME/.local" origin=external ext=tar.gz
@@ -353,6 +363,8 @@ function update_binary() (
   resolved=$(realpath "$entry") || return 1
   if [[ -n "$package" ]]; then
     origin=package
+  elif [[ "$tool" == node ]] && is_nvm_node "$entry"; then
+    origin=nvm
   elif [[ -L "$entry" && "$entry" == */bin/"$tool" && "$resolved" == "${entry%/bin/*}/opt/$tool/"* &&
           ! -L "${entry%/bin/*}/opt/$tool" ]]; then
     prefix=${entry%/bin/*}
@@ -391,20 +403,24 @@ function update_binary() (
   if [[ -n "$package" ]]; then
     clprint info "Keeping $package installed. The local command takes priority only if $prefix/bin is first in PATH."
   fi
-  if [[ "$tool" == tmux && "$origin" == external &&
-        ( -e "$prefix/bin/tmux.bak" || -L "$prefix/bin/tmux.bak" ) ]]; then
-    clprint warning "Existing $prefix/bin/tmux.bak. Skipping tmux."
-    return 0
+  if [[ "$origin" == nvm ]]; then
+    clprint info "Keeping the NVM installation at $entry. Check PATH to select the active Node.js version."
   fi
-  if [[ "$origin" == layout ]]; then
-    ask_confirmation "Back up and replace $prefix/opt/$tool ($current -> $latest)?" || return 0
+  if [[ "$origin" == layout && "$tool" == tmux ]]; then
+    ask_confirmation "Replace $resolved ($current -> $latest) without a backup?" yes || return 0
+  elif [[ "$origin" == layout ]]; then
+    ask_confirmation "Replace $prefix/opt/$tool and all contents, including .bak files ($current -> $latest)?" yes ||
+      return 0
+  elif [[ "$origin" == external && "$entry" == "$prefix/bin/$tool" ]]; then
+    ask_confirmation "Replace $entry ($current -> $latest) with a local link without a backup?" yes || return 0
   else
-    ask_confirmation "Update $tool $current -> $latest in $prefix/opt/$tool?" || return 0
+    ask_confirmation "Update $tool $current -> $latest in $prefix/opt/$tool?" yes || return 0
   fi
   mkdir -p "$prefix/opt" || return 1
   cd -P "$prefix/opt" || return 1
   stage=$(mktemp -d "$PWD/.$tool.update.XXXXXX") || return 1
   trap 'rm -rf -- "./${stage##*/}"' EXIT
+  trap 'exit 1' INT TERM HUP
   stage_release "$tool" "$stage" "$url" "$tag" "$ext" || return 1
   if [[ "$(binary_version "$tool" "$stage/bin/$tool")" != "$latest" ]]; then
     clprint error "Downloaded $tool does not match $latest or cannot run."
@@ -415,10 +431,13 @@ function update_binary() (
     return 1
   fi
   if [[ "$tool" == tmux && "$origin" == layout ]]; then
-    upgrade_local_tmux "$stage/opt/tmux/tmux" "$prefix" "$stage" || [[ $? == 2 ]]
+    upgrade_local_tmux "$stage/opt/tmux/tmux" "$prefix" "$stage" confirmed
     return
   fi
-  publish_update "$tool" "$prefix" "$stage" "$entry" "$origin" "$latest"
+  publish_update "$tool" "$prefix" "$stage" "$entry" "$origin" "$latest" || {
+    clprint error "Update failed for $tool. Check $prefix/opt/$tool and $prefix/bin. Reinstall if needed."
+    return 1
+  }
 )
 
 function main() {

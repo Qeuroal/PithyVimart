@@ -39,6 +39,10 @@ function tool_version_at_least() {
 
 TMUX_MINIMUM=3.8
 
+function apt_tmux_compatible() {
+  [[ -n "$1" ]] && dpkg --compare-versions "${1#*:}" ge "$TMUX_MINIMUM"
+}
+
 function tmux_is_compatible() {
   local version
   version=$(tool_version "$1" 2>/dev/null) && tool_version_at_least "$version" "$TMUX_MINIMUM"
@@ -226,11 +230,11 @@ function install_local_payload() {
 }
 
 # For an existing opt install, keep the entry link and replace only the binary.
-# For legacy bin installs, copy the old binary before publishing the new link.
+# For legacy bin installs, publish the link only after the new binary is in place.
 function upgrade_local_tmux() (
   local executable=$1 prefix=$2 stage=$3
   local bin="$prefix/bin" destination="$prefix/opt/tmux"
-  local target="$bin/tmux" backup="$destination/tmux.bak" entry_link="" opt_path temp
+  local target="$bin/tmux" entry_link="" opt_path temp
   opt_path=$(local_opt_path "$prefix") || return 1
   if [[ -L "$bin/tmux" ]]; then
     entry_link=$(readlink "$bin/tmux") || return 1
@@ -244,35 +248,32 @@ function upgrade_local_tmux() (
     fi
   fi
   cd -P "${target%/*}" || return 1
-  if [[ ! -f ./tmux || ! -x ./tmux || -e "$backup" || -L "$backup" || -e "$bin/tmux.bak" || -L "$bin/tmux.bak" ]]; then
-    clprint error "Cannot safely replace $target. Check $bin/tmux.bak and $backup." >&2
+  if [[ ! -f ./tmux || ! -x ./tmux ]]; then
+    clprint error "Cannot safely replace $target." >&2
     return 1
   fi
-  ask_confirmation "Back up $target to $backup and replace it?" || return 2
+  if [[ ${4:-} != confirmed ]]; then
+    ask_confirmation "Replace $target without keeping a backup?" yes || return 2
+  fi
   if [[ ! . -ef "${target%/*}" || ! ./tmux -ef "$bin/tmux" || ! -f ./tmux || ! -x ./tmux ||
         ( "$target" == "$destination/tmux" && ( -L "$destination" || -L ./tmux ) ) ||
-        "$(readlink "$bin/tmux" 2>/dev/null)" != "$entry_link" ||
-        -e "$backup" || -L "$backup" || -e "$bin/tmux.bak" || -L "$bin/tmux.bak" ]]; then
-    clprint error "Target or backup changed during confirmation. Skipping $target." >&2
+        "$(readlink "$bin/tmux" 2>/dev/null)" != "$entry_link" ]]; then
+    clprint error "Target changed during confirmation. Skipping $target." >&2
     return 1
   fi
   if [[ "$target" == "$destination/tmux" ]]; then
-    ln ./tmux "$stage/tmux.bak" && ln "$stage/tmux.bak" ./ || return 1
-    if ! mv -f "$executable" ./; then
-      [[ ./tmux.bak -ef ./tmux ]] && unlink ./tmux.bak
-      return 1
-    fi
+    mv -f "$executable" ./ || return 1
   else
     temp=$(mktemp -d ./.tmux.XXXXXX) || return 1
     trap 'rm -rf -- "$temp"' EXIT
     ln -s "$opt_path/tmux/tmux" "$temp/tmux" || return 1
     mkdir "$destination" || return 1
-    if ! cp -pL ./tmux "$backup" || ! mv "$executable" "$destination/" || ! mv -f "$temp/tmux" ./; then
+    if ! mv "$executable" "$destination/" || ! mv -f "$temp/tmux" ./; then
       mv "$destination" "$stage/rollback" || clprint error "Could not roll back $destination." >&2
       return 1
     fi
   fi
-  clprint info "Updated tmux. Previous binary: $backup."
+  clprint info "Updated tmux at $destination/tmux."
 )
 
 function install_tool_archive() (
