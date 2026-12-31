@@ -1,6 +1,6 @@
 # 手动安装 Neovim
 
-以下步骤适用于 Linux 和 macOS. 安装到 `/usr/local` 需要管理员权限.
+以下步骤适用于 Linux 和 macOS. 使用官方预编译包安装到当前用户的 `~/.local` 目录, 无需编译或管理员权限.
 
 1. 从 [Neovim 稳定版发布页](https://github.com/neovim/neovim/releases/latest) 下载对应的 `.tar.gz` 文件. 用 `uname -m` 查看处理器架构.
 
@@ -9,27 +9,35 @@
     - macOS Intel: `nvim-macos-x86_64.tar.gz`
     - macOS Apple 芯片: `nvim-macos-arm64.tar.gz`
 
-1. 进入下载目录并解压. 以下以 Linux x86_64 为例, 其他平台请将 `nvim_archive` 改为下载文件的名称, 省略 `.tar.gz` 后缀.
+1. 在下载目录中执行以下命令. 以 Linux x86_64 为例, 其他平台请将 `archive` 改为对应的文件名. 将整个压缩包解压到 `~/.local/opt/nvim`, 保留 `bin/nvim` 依赖的运行时资源, 再从 `~/.local/bin/nvim` 创建相对软链接.
 
     ```bash
-    nvim_archive=nvim-linux-x86_64
-    tar -xzf "${nvim_archive}.tar.gz"
+    archive=nvim-linux-x86_64.tar.gz
+    dest="$HOME/.local/opt/nvim"
+    entry="$HOME/.local/bin/nvim"
+    if [[ -e "$dest" || -L "$dest" || -e "$entry" || -L "$entry" ]]; then
+      echo "安装目录或命令入口已存在, 请先检查 $dest 和 $entry."
+    elif [[ ! -f "$archive" || ! -r "$archive" ]]; then
+      echo "无法读取 $archive, 请检查文件名和当前目录."
+    else
+      mkdir -p "$HOME/.local/opt" "$HOME/.local/bin" &&
+        mkdir "$dest" &&
+        tar -xzf "$archive" -C "$dest" --strip-components=1 &&
+        "$dest/bin/nvim" --version &&
+        ln -s ../opt/nvim/bin/nvim "$entry"
+    fi
     ```
 
-1. 将整个解压目录移到 `/usr/local/nvim`, 并把其中的 `bin/nvim` 链接到 `/usr/local/bin/nvim`. 如果这两个目标路径之一已存在, 先确认它属于哪套安装, 再决定如何替换.
+    遇到路径冲突时, 先确认已有安装的来源. 如果解压或版本检查失败, 请检查本次新建的目录后再重试.
 
-    ```bash
-    sudo mv "$nvim_archive" /usr/local/nvim
-    sudo mkdir -p /usr/local/bin
-    sudo ln -s /usr/local/nvim/bin/nvim /usr/local/bin/nvim
-    ```
-
-1. 打开新终端, 用以下命令确认调用的是预期的 Neovim.
+1. 验证命令路径和版本. 预期路径为 `~/.local/bin/nvim`, 版本应与下载的发行版一致.
 
     ```bash
     command -v nvim
     nvim --version
     ```
+
+    如果软链接已创建, 但找不到命令或仍选中旧版, 执行 `export PATH="$HOME/.local/bin:$PATH"` 后重新验证. 仅当新终端仍有相同问题时, 才将这行命令加入 `~/.bashrc` 或 `~/.zshrc`.
 
 # 手动安装命令行增强工具
 
