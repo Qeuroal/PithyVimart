@@ -162,27 +162,17 @@ function download_node_archive() {
   fi
 }
 
-# Compute the relative link even when bin points to a different filesystem.
-function local_opt_path() {
-  local bin opt up=""
-  bin=$(cd -P "$1/bin" && pwd -P) || return 1
-  opt=$(cd -P "$1/opt" && pwd -P) || return 1
-  [[ "$bin" != "$opt" ]] || return 1
-  while [[ "$opt/" != "$bin/"* ]]; do
-    bin=${bin%/*}
-    up+="../"
-  done
-  if [[ "$bin" == "$opt" ]]; then
-    printf '%s\n' "${up%/}"
-  else
-    printf '%s%s\n' "$up" "${opt#"$bin"/}"
+function check_local_layout() {
+  if [[ -L "$1/bin" || "$1/bin" -ef "$1/opt" ]]; then
+    clprint error "Expected a separate, non-symlink directory at $1/bin." >&2
+    return 1
   fi
 }
 
 # Install a complete directory. Only publish links after all names have been checked.
 function install_local_payload() {
   local tool=$1 prefix=$2 payload=$3 relative=$4
-  local destination="$prefix/opt/$tool" bin="$prefix/bin" opt_path path name extra
+  local destination="$prefix/opt/$tool" bin="$prefix/bin" path name extra
   local commands=("$relative") extras=() linked=()
   case "$tool" in
     node) extras=(npm npx corepack) ;;
@@ -206,7 +196,7 @@ function install_local_payload() {
       return 1
     fi
   done
-  opt_path=$(local_opt_path "$prefix") || return 1
+  check_local_layout "$prefix" || return 1
   mkdir "$destination" || return 1
   if ! mv "$payload"/* "$destination/"; then
     mv "$destination" "$payload.rollback" || clprint error "Could not roll back $destination." >&2
@@ -214,7 +204,7 @@ function install_local_payload() {
   fi
   for path in "${commands[@]}"; do
     name=${path##*/}
-    if [[ -x "$destination/$path" ]] && ln -s "$opt_path/$tool/$path" "$bin/"; then
+    if [[ -x "$destination/$path" ]] && ln -s "../opt/$tool/$path" "$bin/"; then
       linked+=("$path")
     else
       for path in "${linked[@]}"; do
@@ -235,15 +225,15 @@ function install_local_payload() {
 function upgrade_local_tmux() (
   local executable=$1 prefix=$2 stage=$3
   local bin="$prefix/bin" destination="$prefix/opt/tmux"
-  local target="$bin/tmux" entry_link="" opt_path temp
-  opt_path=$(local_opt_path "$prefix") || return 1
+  local target="$bin/tmux" entry_link="" temp
+  check_local_layout "$prefix" || return 1
   if [[ -L "$bin/tmux" ]]; then
     entry_link=$(readlink "$bin/tmux") || return 1
   fi
   if [[ -e "$destination" || -L "$destination" ]]; then
     target="$destination/tmux"
     if [[ -L "$destination" || -L "$target" || ! "$bin/tmux" -ef "$target" ||
-          "$entry_link" != "$opt_path/tmux/tmux" ]]; then
+          "$entry_link" != "../opt/tmux/tmux" ]]; then
       clprint error "Conflicting tmux installation at $destination." >&2
       return 1
     fi
@@ -267,7 +257,7 @@ function upgrade_local_tmux() (
   else
     temp=$(mktemp -d ./.tmux.XXXXXX) || return 1
     trap 'rm -rf -- "$temp"' EXIT
-    ln -s "$opt_path/tmux/tmux" "$temp/tmux" || return 1
+    ln -s ../opt/tmux/tmux "$temp/tmux" || return 1
     mkdir "$destination" || return 1
     if ! mv "$executable" "$destination/" || ! mv -f "$temp/tmux" ./; then
       mv "$destination" "$stage/rollback" || clprint error "Could not roll back $destination." >&2

@@ -290,16 +290,11 @@ function is_nvm_node() {
 
 function publish_update() {
   local tool=$1 prefix=$2 stage=$3 entry=$4 origin=$5 expected=$6
-  local dest="$prefix/opt/$tool" bin="$prefix/bin" path link target opt_path
+  local dest="$prefix/opt/$tool" bin="$prefix/bin" path link target
   local remove_entries=() targets=()
   mkdir -p "$bin" || return 1
-  opt_path=$(local_opt_path "$prefix") || return 1
+  check_local_layout "$prefix" || return 1
   if [[ "$origin" == layout ]]; then
-    path=$(realpath "$bin") || return 1
-    if [[ "$path/" == "$dest/"* ]]; then
-      clprint error "Cannot replace $dest because it contains $bin."
-      return 1
-    fi
     if [[ "$tool" == node ]]; then
       keep_node_globals "$dest" "$stage/opt/node" || return 1
     fi
@@ -314,7 +309,6 @@ function publish_update() {
     target=$(readlink "$link") || return 1
     [[ -f "$link" && -x "$link" && "$target" == "../opt/$tool/"* &&
        "$(realpath "$link")" == "$stage/opt/$tool/"* ]] || return 1
-    target="$opt_path/${target#../opt/}"
     if [[ -e "$path" || -L "$path" ]]; then
       if [[ "$origin" == layout && -L "$path" && "$(realpath "$path")" == "$dest/"* ]]; then
         [[ "$(readlink "$path")" == "$target" ]] && continue

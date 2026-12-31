@@ -65,7 +65,7 @@
 
 ### 依赖项
 
-`make build` 和 `make enhance` 的本地安装都把软件放在 `~/.local/opt/<工具名>/`, 在 `~/.local/bin/` 中创建相对软链接. 单文件程序 (如 jq) 和配套命令 (如 npm、npx、ya、uvx) 也遵循这一规则. 已安装的工具不会自动迁移.
+本地安装和升级使用同级的 `bin/` 和 `opt/` 目录, `bin/` 本身须为普通目录. 默认将软件放在 `~/.local/opt/<工具名>/`, 在 `~/.local/bin/` 中创建相对软链接. 单文件程序 (如 jq) 和配套命令 (如 npm、npx、ya、uvx) 也遵循这一规则. 已安装的工具不会自动迁移.
 
 运行 `make build LOCAL=1` 可在 Linux 或 macOS 上跳过 sudo 和系统包管理器, 只用预编译文件安装工具到 `~/.local`.
 该命令仍会配置 dotfiles、模板和 profiles, 并按原流程处理字体.
