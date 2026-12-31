@@ -3,8 +3,8 @@
 # {{{> source scripts
 source "${PWD}/scripts/shared_function.sh" || exit 1
 source "${PWD}/scripts/install_versioned_dependencies.sh"
-source ${PWD}/scripts/install_function_on_mac.sh
-source ${PWD}/scripts/install_function_on_linux.sh
+source "$PWD/scripts/install_function_on_mac.sh" || exit 1
+source "$PWD/scripts/install_function_on_linux.sh" || exit 1
 # <}}}
 
 # Extract on the destination filesystem so each validated family can be moved into place.

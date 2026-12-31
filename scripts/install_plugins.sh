@@ -6,8 +6,8 @@ source "${BASH_SOURCE[0]%/*}/prints.sh"
 
 ZSH_PLUGINS_DIR="$HOME/.zsh/plugins"
 if ! mkdir -p "$ZSH_PLUGINS_DIR"; then
-  clprint "warning" "Failed to create Zsh plugin directory '$ZSH_PLUGINS_DIR'." >&2
-  exit 0
+  clprint "error" "Failed to create Zsh plugin directory '$ZSH_PLUGINS_DIR'." >&2
+  exit 1
 fi
 
 function sync_plugin() {
@@ -22,7 +22,12 @@ function sync_plugin() {
   fi
 }
 
+failed=0
 for plugin in zsh-syntax-highlighting zsh-autosuggestions; do
-  sync_plugin "$plugin" || clprint "warning" "Failed to sync Zsh plugin '$plugin'." >&2
+  if ! sync_plugin "$plugin"; then
+    clprint "error" "Failed to sync Zsh plugin '$plugin'." >&2
+    failed=1
+  fi
 done
+exit "$failed"
 

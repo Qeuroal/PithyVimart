@@ -31,7 +31,7 @@
 	# 若存在 delta, 则代替默认的 git diff
 	pager = ~/.config/pithy_configs/bin/git-pager
 [interactive]
-	diffFilter = delta --color-only
+	diffFilter = ~/.config/pithy_configs/bin/git-diff-filter
 [delta]
 	navigate = true  # use n and N to move between diff sections
 	dark = true      # or light = true, or omit for auto-detection

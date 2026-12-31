@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
-source ${PWD}/scripts/prints.sh
-source ${PWD}/scripts/install_function_on_ubuntu.sh
-source ${PWD}/scripts/install_function_on_archlinux.sh
-source ${PWD}/scripts/install_function_on_fedora.sh
+source "$PWD/scripts/prints.sh" || return 1
+source "$PWD/scripts/install_function_on_ubuntu.sh" || return 1
+source "$PWD/scripts/install_function_on_archlinux.sh" || return 1
+source "$PWD/scripts/install_function_on_fedora.sh" || return 1
 
 # {{{> 在linux平上台安装vimart
 function install_vimart_on_linux() {

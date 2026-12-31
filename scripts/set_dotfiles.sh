@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-source ${PWD}/scripts/prints.sh
+source "$PWD/scripts/prints.sh" || exit 1
 source "$PWD/scripts/install_tool_archive.sh" || exit 1
 
 PITHY_CONFIG_PATH="$HOME/.config/pithy_configs"
@@ -72,22 +72,24 @@ function configure_shell_config() {
 
   if [[ ! -r "$config_path" ]]; then
     clprint "error" "Cannot read config file: $config_path"
-    return
+    return 1
   fi
 
   if [[ -e "$destfilepath" || -L "$destfilepath" ]]; then
     if [[ ! -f "$destfilepath" || ! -r "$destfilepath" ]]; then
       clprint "error" "Cannot read $destfilepath as a regular file."
-      return
+      return 1
     fi
     if grep -Fxq -- "$import_marker" "$destfilepath"; then
-      return
+      return 0
+    elif [[ $? != 1 ]]; then
+      return 1
     fi
   fi
 
-  if ! printf '\n%s\n%s\n' "$import_marker" "$import_line" | tee -a "$destfilepath" > /dev/null; then
+  if ! printf '\n%s\n%s\n' "$import_marker" "$import_line" >> "$destfilepath"; then
     clprint "error" "Cannot add the $config_file import to $destfilepath."
-    return
+    return 1
   fi
   clprint "info" "Success to import configure to $destfilepath"
 }
@@ -123,10 +125,11 @@ function link_dotfiles() {
 
 #{{{> config shell
 function configure_shell() {
-  local zsh_dir="${ZDOTDIR:-$HOME}"
-  configure_shell_config "$zsh_dir/.zshenv" ".env_config" "# PITHY: import .env_config"
-  configure_shell_config "$zsh_dir/.zshrc" ".shell_config" "# PITHY: import shell_config"
-  configure_shell_config "$HOME/.bashrc" ".shell_config" "# PITHY: import shell_config"
+  local zsh_dir="${ZDOTDIR:-$HOME}" failed=0
+  configure_shell_config "$zsh_dir/.zshenv" ".env_config" "# PITHY: import .env_config" || failed=1
+  configure_shell_config "$zsh_dir/.zshrc" ".shell_config" "# PITHY: import shell_config" || failed=1
+  configure_shell_config "$HOME/.bashrc" ".shell_config" "# PITHY: import shell_config" || failed=1
+  return "$failed"
 }
 #<}}}
 
