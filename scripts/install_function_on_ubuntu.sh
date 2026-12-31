@@ -59,7 +59,7 @@ function install_dependency_on_ubuntu() {
 function install_vimart_on_ubuntu() {
   backup_vim_data
   install_dependency_on_ubuntu
-  install_fonts_on_linux
+  install_fonts Linux || return 1
   print_logo
 }
 # <}}}

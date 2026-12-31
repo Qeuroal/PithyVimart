@@ -46,7 +46,7 @@ function install_vimart_on_fedora() {
   backup_vim_data
   install_software_on_fedora
   copy_files
-  install_fonts_on_linux
+  install_fonts Linux || return 1
   print_logo
 }
 # <}}}

@@ -30,40 +30,11 @@ function install_dependency_on_mac() {
 }
 # <}}}
 
-# {{{> install fonts
-function install_fonts_on_mac() {
-  if [[ ! -r "./assets/remote/font/fonts.tar.gz" ]]; then
-    clprint "warning" "fonts.tar.gz is missing or unreadable. Skipping font installation."
-    return
-  fi
-  clprint "info" "Installing fonts..."
-
-  # 解压fonts
-  if ! tar -zxvf ./assets/remote/font/fonts.tar.gz -C ./; then
-    clprint "error" "Font archive extraction failed."
-    return
-  fi
-
-  # instal Droid Sans
-  rm -rf ~/Library/Fonts/droid_sans_mono
-  cp -rf ./fonts/droid_sans_mono ~/Library/Fonts
-  # install JetBrainsMono
-  rm -rf ~/Library/Fonts/jetbrainsmono
-  cp -rf ./fonts/jetbrainsmono ~/Library/Fonts
-  # install MesloLGS
-  rm -rf ~/Library/Fonts/meslolgs
-  cp -rf ./fonts/meslolgs ~/Library/Fonts
-
-  # 删除fonts
-  rm -rf ./fonts
-}
-# <}}}
-
 # {{{> install vimart
 function install_vimart_on_mac() {
   backup_vim_data
   install_dependency_on_mac
-  install_fonts_on_mac
+  install_fonts Darwin || return 1
   print_logo
 }
 # <}}}

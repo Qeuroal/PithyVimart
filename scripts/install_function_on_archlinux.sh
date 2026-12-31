@@ -33,7 +33,7 @@ function install_software_on_archlinux() {
 function install_vimart_on_archlinux() {
   backup_vim_data
   install_software_on_archlinux
-  install_fonts_on_linux
+  install_fonts Linux || return 1
   print_logo
 }
 # <}}}
