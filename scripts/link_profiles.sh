@@ -13,9 +13,13 @@ function link_starship_profiles() {
       return
     }
   elif [[ -e "$config_path" ]]; then
+    if [[ -e "$backup_path" || -L "$backup_path" ]]; then
+      clprint "error" "Cannot back up the Starship config because the backup already exists: $backup_path" >&2
+      return 1
+    fi
     mv "$config_path" "$backup_path" || {
       clprint "error" "Failed to back up the Starship config: $config_path -> $backup_path"
-      return
+      return 1
     }
   fi
 
@@ -117,9 +121,11 @@ function link_herdr_profile() {
 }
 
 function main() {
-  link_starship_profiles
-  link_lazygit_profile
-  link_herdr_profile
+  local failed=0
+  link_starship_profiles || failed=1
+  link_lazygit_profile || failed=1
+  link_herdr_profile || failed=1
+  return "$failed"
 }
 
 main

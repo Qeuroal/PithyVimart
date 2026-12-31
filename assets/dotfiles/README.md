@@ -3,11 +3,18 @@
 
 ## MacOS/Linux
 
-- `make set_dotfiles`: 导入 Git、SSH 和 tmux 配置, 并将 dotfiles 链接到 `~/.config/pithy_configs`. 如有需要, 创建 `.zshenv`、`.zshrc` 和 `.bashrc` 并补齐加载入口. `.zshenv` 为交互式和非交互式 zsh 加载环境变量, `.zshrc` 加载交互配置, `.bashrc` 加载 Bash 配置.
+- `make set_dotfiles`: 先将 dotfiles 链接到 `~/.config/pithy_configs`, 再导入 Git、SSH 和 tmux 配置. 如有需要, 创建 `.zshenv`、`.zshrc` 和 `.bashrc` 并补齐加载入口. `.zshenv` 为交互式和非交互式 zsh 加载环境变量, `.zshrc` 加载交互配置, `.bashrc` 加载 Bash 配置.
 - `make set_templates`: 将项目的 EditorConfig 模板链接到 `~/.editorconfig`.
 - `make set_profiles`: 将项目的 Starship、Lazygit 和 Herdr 配置分别链接到 `~/.config/starship.toml`、`~/.config/lazygit/config.yml` 和 `~/.config/herdr/{config.toml,scripts,vendor}`.
 - `make set_all`: 执行 `make set_dotfiles`、`make set_templates` 和 `make set_profiles` 的配置步骤.
 - `make build`: 先执行 `make set_all` 的配置步骤, 再处理[软件包和字体安装](../../README.md#依赖项).
+
+Git 和 SSH 的导入内容写在 `~/.gitconfig` 和 `~/.ssh/config` 开头. 缺失或空文件无需备份, 已有导入标记时跳过.
+如果配置文件是软链接 (包括失效链接), 脚本会显示手动导入内容并跳过, 保留链接及其目标. tmux 配置仍追加到文件末尾.
+
+需要备份时, Starship 和 `pithy_configs` 使用同名的 `.bak`, Git 和 SSH 依次尝试 `.default.bak` 和 `.sed.bak`.
+可用的备份名都被占用时, 脚本保留原配置和旧备份, 提示冲突路径并返回失败. 请先移走旧备份再重试.
+`pithy_configs` 链接失败会停止后续导入, 其他冲突只跳过对应项.
 
 ```mermaid
 flowchart TB

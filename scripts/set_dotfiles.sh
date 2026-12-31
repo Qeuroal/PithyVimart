@@ -5,104 +5,61 @@ source "$PWD/scripts/install_tool_archive.sh" || exit 1
 
 PITHY_CONFIG_PATH="$HOME/.config/pithy_configs"
 
-function is_gnu_sed() {
-  if ! command -v sed &> /dev/null; then
-    echo 0
-  elif [[ "$(uname)" == 'Darwin' && "$(command -v sed | grep -c 'gnu-sed')" -eq 0 ]]; then
-    echo 0
-  else
-    echo 1
-  fi
-}
+function prepend_config() (
+  local dest=$1 marker=$2 content=$3 backup="" tmp
 
-function sed_improt_prelude() {
-  if [[ $# -ne 3 ]]; then
-    clprint "error" "parameter error: expect 1 parameters."
-    return
-  fi
-  local destfilepath="$1"
-  local import_signal="$2"
-  local import_content="$3"
-
-  if [[ "$(is_gnu_sed)" -eq 1 ]]; then
-    if [[ ! -e "$destfilepath.default.bak" ]]; then
-      # 添加空行使用 -e '1{x;p;x;}'
-      sed -i.default.bak -e "1i\\$import_signal" -e "1i$import_content" $destfilepath
-    else
-      sed -i.sed.bak -e "1i\\$import_signal" -e "1i$import_content" $destfilepath
-    fi
-    clprint "info" "Success to import configure to $destfilepath"
-  else
-    echo "$import_content" | tee -a ${destfilepath} > /dev/null
-    clprint "warning" "WARNING: The $destfilepath configuration should be placed at the beginning of the file."
-    clprint "info" "HALF success to import configure to $destfilepath"
-  fi
-}
-
-function preimport_gitconfig() {
-  if [[ $# -ne 2 ]]; then
-    clprint "error" "parameter error: expect 1 parameters."
-    return
-  fi
-  local destfilepath="$1"
-  local import_signal="$2"
-
-    sed_improt_prelude "$destfilepath" "$import_signal" '[include]\n	path = ~/.config/pithy_configs/profiles/git/.gitconfig'
-}
-
-function preimport_sshconfig() {
-  if [[ $# -ne 2 ]]; then
-    clprint "error" "parameter error: expect 1 parameters."
-    return
-  fi
-  local destfilepath="$1"
-  local import_signal="$2"
-
-  sed_improt_prelude "$destfilepath" "$import_signal" 'Include ~/.config/pithy_configs/profiles/ssh/.sshconfig\n'
-}
-
-function import_tmux_conf() {
-  if [[ $# -ne 2 ]]; then
-    clprint "error" "parameter error: expect 1 parameters."
-    return
-  fi
-  local destfilepath="$1"
-  local import_signal="$2"
-
-  echo 'source-file ~/.config/pithy_configs/profiles/tmux/.tmux.conf' | tee -a ${destfilepath} > /dev/null
-  clprint "info" "Success to import configure to $destfilepath"
-}
-
-function import_configure() {
-  local destfilepath=""
-  local import_signal=""
-  local hook_func=""
-
-  if [[ $# -eq 3 ]]; then
-    destfilepath="$1"
-    import_signal="$2"
-    hook_func="$3"
-  else
-    clprint "error" "parameter error: expect 3 parameters."
-    return
-  fi
-
-  if [[ ! -e "${destfilepath}" ]]; then
-    mkdir -p $(dirname ${destfilepath})
-    echo '' >> ${destfilepath}
-  elif [[ -d "${destfilepath}" ]]; then
-    clprint "error" "The ${destfilepath} is directory."
-    return
-  fi
-
-  if [[ "$(grep -c -- "$import_signal" < "$destfilepath")" == "0" ]]; then
-    # preimport_* 函数自行导入 import signal
-      [[ ! "$hook_func" =~ "preimport_" ]] && (echo '' | tee -a ${destfilepath} > /dev/null; echo "$import_signal" | tee -a ${destfilepath} > /dev/null)
-    $hook_func "${destfilepath}" "${import_signal}"
+  if [[ -L "$dest" ]]; then
+    clprint "warning" "Skipping symlink $dest. Add the following import manually if needed:\n$content"
     return 0
   fi
+  if [[ -e "$dest" && ! -f "$dest" ]]; then
+    clprint "error" "Expected a regular config file: $dest" >&2
+    return 1
+  fi
+  if [[ -s "$dest" ]]; then
+    if grep -Fxq -- "$marker" "$dest"; then
+      return 0
+    elif [[ $? != 1 ]]; then
+      return 1
+    fi
+    backup="$dest.default.bak"
+    if [[ -e "$backup" || -L "$backup" ]]; then
+      backup="$dest.sed.bak"
+      if [[ -e "$backup" || -L "$backup" ]]; then
+        clprint "error" "Cannot import $dest. Backup already exists: $backup" >&2
+        return 1
+      fi
+    fi
+  fi
 
-  return 2
+  umask 077
+  mkdir -p "${dest%/*}" || return 1
+  tmp=$(mktemp "$dest.XXXXXXXX") || return 1
+  trap 'rm -f -- "$tmp"' EXIT
+  # Preserve the original file mode without platform-specific stat options.
+  if [[ -f "$dest" ]]; then
+    cp -p "$dest" "$tmp" || return 1
+  fi
+  printf '%s\n%s\n\n' "$marker" "$content" > "$tmp" || return 1
+  if [[ -n "$backup" ]]; then
+    cat "$dest" >> "$tmp" || return 1
+    cp -p "$dest" "$backup" || return 1
+  fi
+  mv -f "$tmp" "$dest" || return 1
+  clprint "info" "Imported configuration into $dest."
+)
+
+function import_tmux_conf() {
+  local dest="$HOME/.tmux.conf" marker="# PITHY: import tmux.conf"
+  if [[ -e "$dest" ]]; then
+    if grep -Fxq -- "$marker" "$dest"; then
+      return 0
+    elif [[ $? != 1 ]]; then
+      return 1
+    fi
+  fi
+  printf '\n%s\n%s\n' "$marker" 'source-file ~/.config/pithy_configs/profiles/tmux/.tmux.conf' >> "$dest" || return 1
+  clprint "info" "Imported configuration into $dest."
 }
 
 #{{{> configure shell_config
@@ -138,20 +95,21 @@ function configure_shell_config() {
 
 #{{{> link dotfiles
 function link_dotfiles() {
-  local dotfiles_path
+  local dotfiles_path backup="$PITHY_CONFIG_PATH.bak"
   if ! dotfiles_path=$(realpath "$PWD/assets/dotfiles") || [[ ! -d "$dotfiles_path" ]]; then
     clprint "error" "Cannot resolve the dotfiles directory: $PWD/assets/dotfiles" >&2
     return 1
   fi
 
-  if [[ -d "$PITHY_CONFIG_PATH" ]]; then
-    if [[ -L "$PITHY_CONFIG_PATH" ]]; then
-      unlink "$PITHY_CONFIG_PATH" || return
-    else
-      mv "$PITHY_CONFIG_PATH" "$PITHY_CONFIG_PATH.bak" || return
-    fi
+  if [[ -L "$PITHY_CONFIG_PATH" && -d "$PITHY_CONFIG_PATH" ]]; then
+    [[ "$PITHY_CONFIG_PATH" -ef "$dotfiles_path" ]] && return 0
+    unlink "$PITHY_CONFIG_PATH" || return 1
   elif [[ -e "$PITHY_CONFIG_PATH" ]]; then
-    mv "$PITHY_CONFIG_PATH" "$PITHY_CONFIG_PATH.bak" || return
+    if [[ -e "$backup" || -L "$backup" ]]; then
+      clprint "error" "Cannot back up $PITHY_CONFIG_PATH. Backup already exists: $backup" >&2
+      return 1
+    fi
+    mv "$PITHY_CONFIG_PATH" "$backup" || return 1
   fi
 
   if [[ ! -d "$HOME/.config" ]]; then
@@ -173,8 +131,12 @@ function configure_shell() {
 #<}}}
 
 function main() {
-  import_configure "$HOME/.gitconfig" "# PITHY: import gitconfig" "preimport_gitconfig"
-  import_configure "$HOME/.ssh/config" "# PITHY: import sshconfig" "preimport_sshconfig"
+  local failed=0
+  link_dotfiles || return 1
+  prepend_config "$HOME/.gitconfig" "# PITHY: import gitconfig" \
+    $'[include]\n\tpath = ~/.config/pithy_configs/profiles/git/.gitconfig' || failed=1
+  prepend_config "$HOME/.ssh/config" "# PITHY: import sshconfig" \
+    'Include ~/.config/pithy_configs/profiles/ssh/.sshconfig' || failed=1
   if ! tmux_is_compatible tmux; then
     if tmux_is_compatible "$HOME/.local/bin/tmux"; then
       clprint warning 'Use the local tmux with: export PATH="$HOME/.local/bin:$PATH"'
@@ -182,10 +144,9 @@ function main() {
       clprint warning "The tmux config requires tmux $TMUX_MINIMUM+. Run \`make enhance\` to install or update it."
     fi
   fi
-  import_configure "$HOME/.tmux.conf" "# PITHY: import tmux.conf" "import_tmux_conf"
-
-  link_dotfiles || return
-  configure_shell
+  import_tmux_conf || failed=1
+  configure_shell || failed=1
+  return "$failed"
 }
 
 main
