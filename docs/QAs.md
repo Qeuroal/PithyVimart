@@ -178,83 +178,131 @@ tree-sitter: /lib/aarch64-linux-gnu/libc.so.6: version `GLIBC_2.39' not found (r
 
 如果报错末尾是 `required by tree-sitter`, 先检查各语言共用的 Tree-sitter CLI. 同一版本的 CLI 在不同环境中编译, 对 glibc 的要求可能不同. 例如, 在 glibc 2.35 的 ARM64 主机上, Mason 安装的 0.26.8 要求 glibc 2.39, 换用 conda-forge 的同版本构建后即可运行. 无需替换系统 glibc.
 
-### 确认 Neovim 实际使用的程序
-
-在 Neovim 中执行以下命令. Mason 可能改变 Neovim 内的 PATH, 因此终端里的 `tree-sitter` 可能是另一个程序.
-
-```vim
-:echo exepath('tree-sitter')
-```
-
-如果路径为空, 先检查 CLI 是否已安装并位于 Neovim 的 PATH 中. 如果有路径, 记录软链接指向的真实文件, 再直接运行该程序, 避免 Shell 初始化脚本改变 PATH.
-
-```vim
-:echo resolve(exepath('tree-sitter'))
-:lua vim.print(vim.system({ vim.fn.exepath('tree-sitter'), '--version' }, { text = true }):wait())
-```
-
-如果 `stderr` 中出现相同的 glibc 报错, 在终端中检查架构和系统 glibc 版本. 否则先用 `:TSLog` 确认失败的命令, 不要直接替换文件.
+### 1. 检查系统环境
 
 ```bash
 uname -m
 getconf GNU_LIBC_VERSION
 ```
 
-### 使用兼容的 CLI 重新安装解析器
+下文以 `aarch64` 和 `glibc 2.35` 为例. 在首次启动 Neovim 前, 将兼容的 CLI 独立安装到 `~/.local/bin/tree-sitter`, 无需 sudo 或修改 PithyVimart 源码.
 
-选择符合 [nvim-treesitter 版本要求](https://github.com/nvim-treesitter/nvim-treesitter#requirements) 且能在当前系统运行的构建. 如果已安装 Conda, 可在独立环境中安装 [conda-forge 的 tree-sitter-cli](https://anaconda.org/conda-forge/tree-sitter-cli), 由 Conda 匹配当前平台. 下面以 0.26.8 为例, 按需调整版本.
+PithyVim 在 PATH 中找到可执行的 `tree-sitter` 后, 就会跳过 Mason 的 CLI 安装步骤. 还需用 `--version` 确认程序能正常启动.
+
+### 2. 下载并解压兼容的 Tree-sitter CLI
+
+以下安装包仅适用于 ARM64 Linux. 其他平台请从 [conda-forge](https://anaconda.org/conda-forge/tree-sitter-cli/files) 选择匹配的构建, 并确认版本满足 [nvim-treesitter 的要求](https://github.com/nvim-treesitter/nvim-treesitter#requirements).
+
+示例使用 Anaconda 中的 `conda_package_handling` 解压. 如果 Anaconda 安装在其他位置, 请调整 Python 路径. 在同一终端中完成下载、解压和安装.
 
 ```bash
-env_dir="$HOME/.local/opt/treesitter-cli-env"
-if [[ ! -e "$env_dir" && ! -L "$env_dir" ]]; then
-  conda create --prefix "$env_dir" --override-channels -c conda-forge tree-sitter-cli=0.26.8
-fi
-"$env_dir/bin/tree-sitter" --version
+package=tree-sitter-cli-0.26.8-h4f14f73_0.conda
+workdir=$(mktemp -d) &&
+  curl -fL -o "$workdir/$package" "https://conda.anaconda.org/conda-forge/linux-aarch64/$package" &&
+  "$HOME/anaconda3/bin/python" - "$workdir/$package" "$workdir/pithy-cli" <<'PY'
+import sys
+
+import conda_package_handling.api as api
+
+api.extract(sys.argv[1], dest_dir=sys.argv[2])
+PY
 ```
 
-目标目录已存在时, 上述命令只检查现有 CLI. 如果程序缺失或版本不符合要求, 请换用新目录并同步修改后续路径, 保留原环境.
+### 3. 独立安装并配置 PATH
 
-在当前 Neovim 会话中临时将兼容版本的目录放到 PATH 最前面.
+如果 `~/.local/bin/tree-sitter` 已存在, 先检查其来源和版本. 以下命令会保留已有文件和软链接. 确认下载和解压成功后再执行.
+
+```bash
+cli="$HOME/.local/bin/tree-sitter"
+if [[ ! -e "$cli" && ! -L "$cli" ]]; then
+  mkdir -p "$HOME/.local/bin" &&
+    install -m 755 "${workdir:?}/pithy-cli/bin/tree-sitter" "$cli"
+fi
+
+export PATH="$HOME/.local/bin:$PATH"
+command -v tree-sitter
+tree-sitter --version
+```
+
+预期输出示例:
+
+```text
+/home/用户名/.local/bin/tree-sitter
+tree-sitter 0.26.8
+```
+
+如果路径不符或仍有 glibc 报错, 先解决 CLI 问题再继续. 若尚未永久配置 PATH, 将上面的 `export` 行加入 `~/.bashrc` 或 `~/.zshrc`, 以便新终端也能找到该程序.
+
+### 4. 安装或重装 PithyVimart
+
+关闭 Neovim, 进入项目目录. 将示例路径换成本机的仓库位置.
+
+```bash
+cd ~/projects/pithyvimart
+```
+
+首次安装直接执行:
+
+```bash
+make && nvim
+```
+
+已有旧环境且希望完全清空后重装时, 才使用下面的命令.
+
+> [!WARNING]
+> [`make call`](../Makefile#L64-L74) 会删除 `~/.config/nvim`、`~/.cache/nvim`、`~/.local/share/nvim` 和 `~/.local/state/nvim`, 包括插件和 Mason 安装的工具. 它还会丢弃仓库内未暂存的修改, 删除未被 Git 忽略的未跟踪文件和目录, 并清理项目中的 Neovim 本地配置. 请先将需要保留的内容备份到仓库和上述目录之外.
+
+```bash
+make call && make && nvim
+```
+
+等待插件和 Tree-sitter 解析器自动安装完成.
+
+### 5. 验证 Neovim 使用的 CLI 和解析器
+
+在 Neovim 中检查实际路径:
 
 ```vim
-:lua vim.env.PATH = vim.fn.expand('~/.local/opt/treesitter-cli-env/bin') .. ':' .. vim.env.PATH
+:echo exepath('tree-sitter')
 ```
 
-重复上面的 `exepath()` 和 `vim.system()` 检查. 确认路径指向新环境、`code` 为 `0` 且 `stdout` 显示预期版本后, 按实际安装状态选择命令, 将示例语言名换成失败的解析器名称.
+预期指向 `~/.local/bin/tree-sitter`. 如果路径为空, 检查启动 Neovim 的终端是否已加载 PATH 配置.
+
+如果终端已找到独立安装的 CLI, 但 Neovim 仍指向 Mason 的旧版本, 可以在当前会话中临时将 `~/.local/bin` 放到 PATH 最前面, 无需执行 `make call`.
+
+```vim
+:lua vim.env.PATH = vim.fn.expand('~/.local/bin') .. ':' .. vim.env.PATH
+:echo exepath('tree-sitter')
+```
+
+这项调整仅对当前会话生效. 重启 Neovim 后若再次指向 Mason, 请在安装或更新解析器前重复上述操作.
+
+确认路径指向 `~/.local/bin/tree-sitter` 后, 直接运行该程序, 检查 `code` 为 `0` 且 `stdout` 显示预期版本.
+
+```vim
+:lua vim.print(vim.system({ vim.fn.exepath('tree-sitter'), '--version' }, { text = true }):wait())
+:checkhealth nvim-treesitter
+```
+
+按需用 `:TSUpdate` 更新解析器. 如果仍有失败项, 按实际安装状态重试, 将示例语言名换成失败的解析器名称.
 
 - 尚未安装的解析器使用 `:TSInstall bash typescript markdown_inline`.
 - 已安装但需要重新构建的解析器使用 `:TSInstall! bash`. 不加 `!` 会跳过已安装的解析器.
 
-等待安装结束, 在重启前用 `:TSLog` 确认本次构建成功. 仅检查加载结果可能误把旧解析器当作新构建的版本. 重启 Neovim 后按实际语言修改列表, 检查每项是否返回 `true`.
+等待安装结束, 在重启前用 `:TSLog` 确认本次构建成功. 重启后检查对应解析器能否加载:
 
 ```vim
 :lua for _, lang in ipairs({ 'bash', 'typescript', 'markdown_inline' }) do print(lang, vim.treesitter.language.add(lang)) end
 ```
 
-上述 PATH 修改仅对当前会话有效. 今后安装或更新解析器时, 如果仍遇到同样的错误, 可以重复临时切换步骤.
+### 6. 以后重装时是否需要重新安装 CLI?
 
-### 可选操作: 备份并替换 Mason 管理的 CLI
+| 安装位置 | 执行 `make call` 后 |
+| --- | --- |
+| `~/.local/share/nvim/mason/bin/tree-sitter` | 随 Neovim 数据目录删除 |
+| `~/.local/bin/tree-sitter` (独立文件) | 保留 |
 
-仅当 `resolve(exepath('tree-sitter'))` 指向 Mason 的 `packages/tree-sitter-cli/` 目录, 且兼容构建可以独立运行时使用. 关闭 Neovim, 将下方 `bin` 改为临时切换 PATH **之前**记录的真实文件路径. 不要填写入口软链接或系统程序路径.
-
-```bash
-bin="/实际路径/mason/packages/tree-sitter-cli/实际文件名"
-cli="$HOME/.local/opt/treesitter-cli-env/bin/tree-sitter"
-[[ -f "$bin" && ! -L "$bin" && ! -e "$bin.orig" && ! -L "$bin.orig" ]] &&
-  "$cli" --version &&
-  cp -p "$bin" "$bin.orig" &&
-  install -m 755 "$cli" "$bin" &&
-  "$bin" --version
-```
-
-如果已有 `.orig` 备份, 上述命令会跳过替换. 替换后重新打开 Neovim, 重复上面的 `exepath()` 和 `vim.system()` 检查. 如果复制后无法运行, 在同一终端中恢复原文件:
-
-```bash
-cp -p "$bin.orig" "$bin"
-```
-
-> [!NOTE]
-> Mason 更新或重装 `tree-sitter-cli` 时可能覆盖替换后的程序或移除包目录内的备份. 需要长期保留备份时, 请另存到 Mason 目录之外.
+只要独立安装的 CLI 仍可运行、版本满足要求且 PATH 配置生效, 以后重装只需按第 4 步操作并验证结果. 如果入口是指向 Mason 目录的软链接, 清理后链接会失效.
 
 # macOS
 
