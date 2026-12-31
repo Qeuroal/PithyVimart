@@ -27,8 +27,7 @@ function enhancement_installed() {
     clprint info 'Use the local tmux with: export PATH="$HOME/.local/bin:$PATH"'
     return 0
   fi
-  command -v "$tool" >/dev/null 2>&1 || local_tool_installed "$tool" ||
-    { [[ "$tool" == bat ]] && command -v batcat >/dev/null 2>&1; }
+  tool_installed "$tool" || { [[ "$tool" == bat ]] && command -v batcat >/dev/null 2>&1; }
 }
 
 function pdf_viewer_installed() {
@@ -104,7 +103,7 @@ function install_enhancements() {
       continue
     fi
     requested_tools+=("$tool")
-    if [[ "$tool" == tmux ]] && { command -v tmux >/dev/null || local_tool_installed tmux; }; then
+    if [[ "$tool" == tmux ]] && tool_installed tmux; then
       direct_downloads+=(tmux)
       continue
     fi

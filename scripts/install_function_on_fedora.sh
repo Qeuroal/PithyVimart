@@ -5,22 +5,24 @@ source "$PWD/scripts/prints.sh" || return 1
 # {{{> 安装fedora必备软件
 function install_software_on_fedora() {
   local install_required=0 install_optional=0 failed=0 candidate
-  local required_packages=(git gcc glibc-devel make curl tar gzip zip unzip fontconfig)
-  local optional_packages=(python3) lazygit=()
-  local_tool_installed tmux || optional_packages+=(tmux)
-  local_tool_installed jq || required_packages+=(jq)
-  local_tool_installed fzf || optional_packages+=(fzf)
-  if ! local_tool_installed lazygit && ! command -v lazygit >/dev/null 2>&1; then
-    lazygit=(lazygit)
-  fi
+  local tool required_packages=(glibc-devel fontconfig) optional_packages=() lazygit=()
+  for tool in git gcc make curl tar gzip zip unzip jq; do
+    tool_installed "$tool" || required_packages+=("$tool")
+  done
+  tool_installed python3 || optional_packages+=(python3)
+  tool_installed tmux || optional_packages+=(tmux)
+  tool_installed fzf || optional_packages+=(fzf)
+  tool_installed lazygit || lazygit=(lazygit)
   printf 'Required packages\n'
   print_package_info "${required_packages[@]}" neovim ripgrep fd-find npm
   printf '\n'
-  printf 'Optional packages\n'
-  print_package_info "${optional_packages[@]}" "${lazygit[@]}"
-  printf '\n'
   ask_confirmation "Install the required packages?" && install_required=1
-  ask_confirmation "Install the optional packages?" && install_optional=1
+  if (( ${#optional_packages[@]} || ${#lazygit[@]} )); then
+    printf 'Optional packages\n'
+    print_package_info "${optional_packages[@]}" "${lazygit[@]}"
+    printf '\n'
+    ask_confirmation "Install the optional packages?" && install_optional=1
+  fi
   (( install_required || install_optional )) || return 0
   if [[ "$(has_sudo)" == "0" ]]; then
     clprint "error" "Package installation requires root or sudo access."
@@ -46,7 +48,7 @@ function install_software_on_fedora() {
           "Lazygit is unavailable in the enabled repositories. See https://github.com/jesseduffield/lazygit#installation"
       fi
     fi
-    if ! asroot dnf install -y "${optional_packages[@]}"; then
+    if (( ${#optional_packages[@]} )) && ! asroot dnf install -y "${optional_packages[@]}"; then
       clprint "error" "Optional package installation failed."
       failed=1
     fi

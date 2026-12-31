@@ -234,7 +234,8 @@ function stage_release() {
       chmod +x "$archive" && mv "$archive" "$stage/opt/jq/jq" &&
       ln -s ../opt/jq/jq "$stage/bin/jq"
   else
-    install_tool_archive "$tool" "$stage" "$archive" false "" 1 >/dev/null
+    # update_binary verifies the exact release version before replacing the installed tool.
+    install_tool_archive "$tool" "$stage" "$archive" false "" 1 --stage-only >/dev/null
   fi
 }
 

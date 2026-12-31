@@ -4,6 +4,7 @@ set -euo pipefail
 
 source "${BASH_SOURCE[0]%/*}/prints.sh"
 
+export PATH="$PATH:$HOME/.local/bin"
 ZSH_PLUGINS_DIR="$HOME/.zsh/plugins"
 if ! mkdir -p "$ZSH_PLUGINS_DIR"; then
   clprint "error" "Failed to create Zsh plugin directory '$ZSH_PLUGINS_DIR'." >&2

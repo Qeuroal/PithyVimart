@@ -85,9 +85,13 @@ binary "$opt/bat/bat" 'bat 1.0'
 ln -s ../opt/bat/bat "$bin/bat"
 echo inside > "$opt/bat/bat.bak"
 echo outside > "$opt/bat.bak"
+echo 'echo "$*" >> "$HOME/bat-checks"' >> "$home/files/bat"
+tar czf "$home/bat.tar.gz" -C "$home/files" bat
 update $'n\n'
 [[ $(cat "$opt/bat/bat.bak") == inside && $("$bin/bat") == 'bat 1.0' ]]
 update $'\n'
+# Check the new release once in staging and once after installation.
+[[ $(cat "$home/bat-checks") == $'--version\n--version' ]]
 [[ $("$bin/bat" --version) == "bat 2.0.0" && $(readlink "$bin/bat") == ../opt/bat/bat ]]
 grep -Fq 'including .bak files' "$home/out"
 grep -Fq '[Y/n]' "$home/out"
@@ -368,6 +372,17 @@ printf 'y\n\n\n' | env -i HOME="$home" PATH="$commands" make enhance LOCAL=1 > "
 grep -Fq 'without keeping a backup? [Y/n]' "$home/out"
 [[ -L "$bin/tmux" && $("$bin/tmux") == 'tmux 3.8a' && ! -e "$opt/tmux/tmux.bak" && ! -e "$bin/tmux.bak" ]]
 echo 'enhance tmux default replacement without backup OK'
+
+setup enhance-broken
+for name in yazi dust lazygit eza zoxide starship delta uv git; do binary "$commands/$name" mock; done
+binary "$commands/tmux" 'tmux 3.8a'
+mkdir "$home/Downloads"
+echo 'exit 2' >> "$home/files/bat"
+tar czf "$home/Downloads/bat.tar.gz" -C "$home/files" bat
+printf 'y\nn\n\n' | env -i HOME="$home" PATH="$commands" make enhance LOCAL=1 > "$home/out" 2>&1 && exit 1
+grep -Fq 'Cannot run bat --version' "$home/out"
+[[ ! -e "$opt/bat" && ! -L "$bin/bat" ]]
+echo 'enhance rejects a non-working executable before installation OK'
 
 setup node
 mkdir -p "$opt/node/bin" "$opt/node/lib/node_modules/demo" "$home/node/bin" "$home/node/lib/node_modules/npm"

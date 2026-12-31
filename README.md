@@ -84,6 +84,7 @@
 | Ubuntu | `git`, `gcc`, `make`, `curl`, `jq`, `tar`, `gzip`, `zip`, `unzip`, `fontconfig`, `neovim`, `ripgrep`, `fd-find`, `npm` | `fzf`, `lazygit`, `tmux`, `python3` |
 | macOS | `neovim`, `git`, `ripgrep`, `fd`, `jq`, `gnu-sed`, `gnu-tar`, `zip`, `node` | `fzf`, `lazygit`, `tmux`, `python` |
 
+- 普通命令行工具在 `PATH` 或 `~/.local/bin` 中可用时, 不再请求安装对应的软件包. `fontconfig` 和 `glibc-devel` 仍交给系统包管理器处理.
 - 四个平台的可选 Python 依赖均为 **Python 3**. Arch Linux / Manjaro 使用包名 `python`, macOS 的 `python` 是 Homebrew 的 Python 3 公式别名, Fedora 和 Ubuntu 使用包名 `python3`.
 - Ubuntu、Fedora、Arch Linux（含 Manjaro）和 macOS 会复用符合版本要求的 Neovim (≥ 0.11.3)、ripgrep (≥ 14)、fd (≥ 8.4) 和 Node.js (≥ 22, 且需有 `npm`). 包管理器无法提供兼容版本时, 会下载匹配系统和架构的官方预编译包并安装到 `~/.local`. 按提示将 `~/.local/bin` 放到 `PATH` 前面.
 - Fedora 和 Ubuntu 会检查 `lazygit` 是否已安装或能从已启用的仓库安装. 仓库缺包时, 脚本会提示手动安装, 其他可选包照常处理.
@@ -112,7 +113,9 @@
 tmux 下载使用 curl、jq 和 tar, 不复用旧压缩包. 验证版本后安装到所选目录的 `opt/tmux/tmux`, 通过 `bin/tmux` 软链接调用.
 替换本地 tmux 前会询问 `[Y/n]`. 回车确认, 输入 `n` 取消. 替换后不留新备份, 已有的 `tmux.bak` 保持不变. 请将该 bin 目录放在 PATH 前面.
 
-其他支持压缩包安装的工具可复用 `~/Downloads` 中以工具名开头的 `.tar.gz` 或 `.zip` 文件. 从 GitHub 交互式下载需要 `curl`、`jq` 和 `fzf`. 缺少依赖时, 可按提示输入已下载压缩包的完整路径.
+其他支持压缩包安装的工具可复用 `~/Downloads` 中以工具名开头的 `.tar.gz` 或 `.zip` 文件. 从 GitHub 交互式下载需要 `curl`、`jq` 和 `fzf`. 下载时优先查找当前 `PATH`, 再查找 `~/.local/bin`. 缺少依赖时, 可按提示输入已下载压缩包的完整路径.
+
+`make build` 和 `make enhance` 在安装压缩包前会执行包内主程序的版本命令. 请只使用可信来源的压缩包. 若程序无法启动, 脚本会报告失败, 不创建该工具的安装目录和命令入口.
 
 `tmux-agent` 首次加载时使用 Go 编译. 如果软件源安装失败, 请按 [Go 官方安装说明](https://go.dev/doc/install) 安装完整工具链.
 

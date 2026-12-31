@@ -7,6 +7,10 @@ function local_tool_installed() {
   [[ -f "$path" && -x "$path" ]]
 }
 
+function tool_installed() {
+  command -v "$1" >/dev/null 2>&1 || local_tool_installed "$1"
+}
+
 function tool_version() {
   local output
   if [[ "${1##*/}" == tmux ]]; then
@@ -268,8 +272,9 @@ function upgrade_local_tmux() (
 )
 
 function install_tool_archive() (
+  export PATH="$PATH:$HOME/.local/bin"
   local tool=$1 prefix=$2 local_archive=$3 redownload=$4
-  local minimum=${5:-} automatic=${6:-0} version
+  local minimum=${5:-} automatic=${6:-0} archive_mode=${7:-} version
   local destination="$prefix/opt/$tool"
   local link="$prefix/bin/$tool"
   local downloads="$HOME/Downloads"
@@ -369,6 +374,9 @@ function install_tool_archive() (
       clprint error "Expected $tool >= $minimum in '$archive', found '${version:-unknown}'." >&2
       return 1
     fi
+  elif [[ "$archive_mode" != --stage-only ]] && ! "$executable" --version >/dev/null; then
+    clprint error "Cannot run $tool --version from '$archive'. Skipping installation." >&2
+    return 1
   fi
   if [[ "$tool" == tmux ]]; then
     if [[ -e "$link" || -L "$link" ]]; then
