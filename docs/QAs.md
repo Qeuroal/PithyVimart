@@ -285,11 +285,11 @@ C:\Users\你的用户名\bin\gs.cmd
 观察输出中的前几行:
 
 - 成功标志: 如果你看到类似下面的字样, 说明环境变量生效了
-    ```bash
+    ```text
     * Uses proxy env variable http_proxy == 'http://127.0.0.1:7890' * Trying 127.0.0.1:7890... * Connected to 127.0.0.1 (127.0.0.1) port 7890
     ```
 - 失败标志: 如果你看到它直接去连接 Google 的 IP, 说明代理没被识别, 或者被忽略了
-    ```bash
+    ```text
     * Trying 142.250.x.x...
     ```
 

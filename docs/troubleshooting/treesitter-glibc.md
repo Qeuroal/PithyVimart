@@ -89,7 +89,6 @@ ls -la -- "${workdir:?}"
 ```bash
 if [[ ${workdir:-} =~ ^/tmp/pithy-treesitter[.][[:alnum:]]{8}$ ]]; then
   rm -rI -- "$workdir"
-  unset workdir
 fi
 ```
 
