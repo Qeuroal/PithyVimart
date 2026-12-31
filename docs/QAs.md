@@ -208,7 +208,7 @@ api.extract(sys.argv[1], dest_dir=sys.argv[2])
 PY
 ```
 
-### 3. 独立安装并配置 PATH
+### 3. 独立安装并验证 CLI
 
 如果 `~/.local/bin/tree-sitter` 已存在, 先检查其来源和版本. 以下命令会保留已有文件和软链接. 确认下载和解压成功后再执行.
 
@@ -219,7 +219,6 @@ if [[ ! -e "$cli" && ! -L "$cli" ]]; then
     install -m 755 "${workdir:?}/pithy-cli/bin/tree-sitter" "$cli"
 fi
 
-export PATH="$HOME/.local/bin:$PATH"
 command -v tree-sitter
 tree-sitter --version
 ```
@@ -231,7 +230,7 @@ tree-sitter --version
 tree-sitter 0.26.8
 ```
 
-如果路径不符或仍有 glibc 报错, 先解决 CLI 问题再继续. 若尚未永久配置 PATH, 将上面的 `export` 行加入 `~/.bashrc` 或 `~/.zshrc`, 以便新终端也能找到该程序.
+路径和版本正确时, 直接进入第 4 步. 如果找不到命令或路径不符, 参见[可选排障](#可选排障-检查-tree-sitter-路径). 如果路径正确但仍有 glibc 报错, 请换用兼容的构建后再继续.
 
 ### 4. 安装或重装 PithyVimart
 
@@ -266,18 +265,7 @@ make call && make && nvim
 :echo exepath('tree-sitter')
 ```
 
-预期指向 `~/.local/bin/tree-sitter`. 如果路径为空, 检查启动 Neovim 的终端是否已加载 PATH 配置.
-
-如果终端已找到独立安装的 CLI, 但 Neovim 仍指向 Mason 的旧版本, 可以在当前会话中临时将 `~/.local/bin` 放到 PATH 最前面, 无需执行 `make call`.
-
-```vim
-:lua vim.env.PATH = vim.fn.expand('~/.local/bin') .. ':' .. vim.env.PATH
-:echo exepath('tree-sitter')
-```
-
-这项调整仅对当前会话生效. 重启 Neovim 后若再次指向 Mason, 请在安装或更新解析器前重复上述操作.
-
-确认路径指向 `~/.local/bin/tree-sitter` 后, 直接运行该程序, 检查 `code` 为 `0` 且 `stdout` 显示预期版本.
+如果路径为空或指向其他程序, 参见[可选排障](#可选排障-检查-tree-sitter-路径). 确认路径指向 `~/.local/bin/tree-sitter` 后, 直接运行该程序, 检查 `code` 为 `0` 且 `stdout` 显示预期版本.
 
 ```vim
 :lua vim.print(vim.system({ vim.fn.exepath('tree-sitter'), '--version' }, { text = true }):wait())
@@ -303,6 +291,29 @@ make call && make && nvim
 | `~/.local/bin/tree-sitter` (独立文件) | 保留 |
 
 只要独立安装的 CLI 仍可运行、版本满足要求且 PATH 配置生效, 以后重装只需按第 4 步操作并验证结果. 如果入口是指向 Mason 目录的软链接, 清理后链接会失效.
+
+### 可选排障: 检查 Tree-sitter 路径
+
+**终端找不到命令或选中了其他版本**
+
+先运行 `~/.local/bin/tree-sitter --version` 确认独立安装的程序可以启动. 如果 `~/.local/bin` 不在 PATH 中或排在其他版本之后, 在当前终端执行:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+重复第 3 步的路径和版本检查. 仅当新终端仍找不到独立安装的 CLI 时, 才将上面的命令加入 `~/.bashrc` 或 `~/.zshrc`. 如果 Neovim 中的路径为空, 从验证通过的终端重新启动 Neovim.
+
+**终端路径正确, 但 Neovim 仍指向 Mason 的旧版本**
+
+Mason 默认将自己的 `bin` 目录放在 PATH 最前面. 可以在当前 Neovim 会话中临时调整顺序, 无需执行 `make call`.
+
+```vim
+:lua vim.env.PATH = vim.fn.expand('~/.local/bin') .. ':' .. vim.env.PATH
+:echo exepath('tree-sitter')
+```
+
+确认路径后, 回到第 5 步验证版本并重试安装解析器. 这项调整仅对当前会话生效. 重启后若再次指向 Mason, 请在安装或更新解析器前重复上述操作.
 
 # macOS
 
