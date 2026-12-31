@@ -476,7 +476,6 @@ function main() {
     fi
     owners+=("$package")
   done
-  # Keep the package manager's PATH intact. Only the release helper needs a local jq.
   if [[ -n "$manager" ]]; then
     if ! upgrade_packages "${base[@]}" "${packages[@]}"; then
       clprint error "Package manager check or upgrade failed. Keeping package-owned commands."
@@ -484,9 +483,8 @@ function main() {
       declined+=("${packages[@]}")
     fi
   fi
-  if ! command -v jq >/dev/null && local_tool_installed jq; then
-    export PATH="$PATH:$HOME/.local/bin"
-  fi
+  # Append local tools only after package manager operations to preserve PATH priority.
+  export PATH="$PATH:$HOME/.local/bin"
   for (( i=0; i<${#tools[@]}; i++ )); do
     [[ -n "${entries[i]}" ]] || continue
     package=${owners[i]}
