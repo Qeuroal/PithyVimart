@@ -45,7 +45,6 @@ function install_software_on_archlinux() {
 # {{{> 在archlinux安装vimart
 function install_vimart_on_archlinux() {
   local failed=0
-  backup_vim_data
   install_software_on_archlinux || failed=1
   install_fonts Linux || failed=1
   (( failed == 0 )) && print_logo

@@ -74,10 +74,17 @@ call cleanall: clean
 	@rm -rf ./nvim/pithyvim.json
 
 clean_outdated_link:
-	@bash -c '([[ -L ~/.aliases ]] && echo "unlinking ~/.aliases..." && unlink ~/.aliases) || echo "no ~/.aliases symlink to remove."'
-	@bash -c '([[ -L ~/.tmux.conf ]] && echo "unlinking ~/.tmux.conf" && unlink ~/.tmux.conf) || echo "no ~/.tmux.conf symlink to remove."'
-	@bash -c '([[ -L ~/.custom_gitconfig ]] && echo "unlinking ~/.custom_gitconfig" && unlink ~/.custom_gitconfig) || echo "no ~/.custom_gitconfig symlink to remove."'
-	@bash -c '([[ -L ~/.ssh/.custom_sshconfig ]] && echo "unlinking ~/.ssh/.custom_sshconfig" && unlinking ~/.ssh/.custom_sshconfig) || echo "no ~/.ssh/.custom_sshconfig symlink to remove."'
+	@root="$$(pwd -P)/assets/dotfiles"; failed=0; \
+	for name in .aliases .tmux.conf .custom_gitconfig .custom_sshconfig; do \
+		link="$$HOME/$$name"; \
+		if [[ $$name == .custom_sshconfig ]]; then link="$$HOME/.ssh/custom_sshconfig"; fi; \
+		[[ -L "$$link" ]] || continue; \
+		target=$$(readlink "$$link") || { failed=1; continue; }; \
+		[[ $$target == "$$root/$$name" ]] || continue; \
+		echo "Unlinking $$link"; \
+		unlink "$$link" || failed=1; \
+	done; \
+	exit "$$failed"
 
 .PHONY: gcf gitconfig \
 	gm gitmerge \

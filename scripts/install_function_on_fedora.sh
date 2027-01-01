@@ -60,9 +60,7 @@ function install_software_on_fedora() {
 # {{{> 在fedora上安装vimart
 function install_vimart_on_fedora() {
   local failed=0
-  backup_vim_data
   install_software_on_fedora || failed=1
-  copy_files || failed=1
   install_fonts Linux || failed=1
   (( failed == 0 )) && print_logo
   return "$failed"

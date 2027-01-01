@@ -1,5 +1,15 @@
 #!/usr/bin/env bash
 
+_pithy_ssh_hosts() {
+  awk '
+    { sub(/\r$/, "") }
+    $1 ~ /=/ || $2 ~ /^=/ { sub(/[[:blank:]]*=[[:blank:]]*/, " ") }
+    tolower($1) == "host" {
+      for (i = 2; i <= NF && $i !~ /^#/; i++) if ($i !~ /[*!?]/) print $i
+    }
+  ' "$1"
+}
+
 function lssshcfg() {
   # Params:
   # - host
@@ -20,11 +30,7 @@ function lssshcfg() {
       clprint error "fzf is unavailable; specify a Host as an argument." >&2
       return 1
     fi
-    selected_host=$(
-      awk 'tolower($1) == "host" {
-        for (i = 2; i <= NF; i++) if ($i !~ /[*!?]/) print $i
-      }' "$target_file" | fzf --no-multi --no-preview --prompt='SSH host> '
-    ) || return
+    selected_host=$(_pithy_ssh_hosts "$target_file" | fzf --no-multi --no-preview --prompt='SSH host> ') || return
   fi
 
   awk -v host="$selected_host" '

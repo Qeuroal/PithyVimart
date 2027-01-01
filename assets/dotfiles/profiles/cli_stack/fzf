@@ -139,7 +139,7 @@ ssh() {
     return
   fi
 
-  host=$(grep "^Host " ~/.ssh/config | awk '{print $2}' | fzf --no-multi --no-preview)
+  host=$(_pithy_ssh_hosts "$HOME/.ssh/config" | fzf --no-multi --no-preview)
   if [[ -n "$host" ]]; then
     command ssh "$host"
   fi

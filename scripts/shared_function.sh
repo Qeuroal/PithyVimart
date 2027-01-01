@@ -10,34 +10,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/../assets/dotfiles/utils/prompts" || {
   return 1
 }
 
-#{{{> backup personal vim configure
-function backup_vim_data() {
-  # echo -e "\033[32m==> Backuping vim data...\033[0m"
-  clprint "info" "Backuping vim data..."
-}
-#<}}}
-
-#{{{> copy and link files
-function copy_files() {
-  # echo -e "\033[32m==> Copying files...\033[0m"
-  clprint "info" "Copying files..."
-
-  local srcpath=${PWD}
-  local destpath=$HOME
-  if [[ $# -eq 1 ]]; then
-    srcpath=${PWD}
-    destpath="$1"
-  elif [[ $# -eq 2 ]]; then
-    srcpath="$1"
-    destpath="$2"
-  fi
-
-  clprint "info" "srcpath: $srcpath"
-  clprint "info" "destfilepath: $destpath"
-
-}
-#<}}}
-
 #{{{> 判断文件是否存在
 function is_exist_file() {
   local filename=$1

@@ -60,11 +60,7 @@ function sshcfgip() {
       clprint error "fzf is unavailable; specify a Host as the second argument." >&2
       return 1
     fi
-    selected_host=$(
-      awk 'tolower($1) == "host" {
-        for (i = 2; i <= NF; i++) if ($i !~ /[*!?]/) print $i
-      }' "$ssh_config" | fzf --no-multi --no-preview --prompt='SSH host> '
-    ) || return
+    selected_host=$(_pithy_ssh_hosts "$ssh_config" | fzf --no-multi --no-preview --prompt='SSH host> ') || return
   fi
 
   entry=$(_pithy_ssh_hostname_entry "$ssh_config" "$selected_host") || return 1

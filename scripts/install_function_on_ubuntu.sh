@@ -68,7 +68,6 @@ function install_dependency_on_ubuntu() {
 # {{{> 在ubuntu上安装vimart
 function install_vimart_on_ubuntu() {
   local failed=0
-  backup_vim_data
   install_dependency_on_ubuntu || failed=1
   install_fonts Linux || failed=1
   (( failed == 0 )) && print_logo

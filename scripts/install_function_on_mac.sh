@@ -48,7 +48,6 @@ function install_dependency_on_mac() {
 # {{{> install vimart
 function install_vimart_on_mac() {
   local failed=0
-  backup_vim_data
   install_dependency_on_mac || failed=1
   install_fonts Darwin || failed=1
   (( failed == 0 )) && print_logo
