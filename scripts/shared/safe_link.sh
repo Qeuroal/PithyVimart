@@ -59,6 +59,8 @@ function safe_link() {
     }
     backup="${dst}.bak_$timestamp"
     if [[ -z "${NOSAFELINK:-}" ]]; then
+      local default_answer=no
+      [[ "$src" != --unlink ]] && default_answer=yes
       if [[ -L "$dst" ]]; then
         prompt="移除软链接 $dst?"
         [[ "$src" != --unlink ]] && prompt="替换软链接 $dst?"
@@ -66,7 +68,7 @@ function safe_link() {
         prompt="将 $dst 移到 $backup?"
         [[ "$src" != --unlink ]] && prompt="将 $dst 备份到 $backup 并替换为软链接?"
       fi
-      ask_confirmation "$prompt" || {
+      ask_confirmation "$prompt" "$default_answer" || {
         clprint info "Cancelled: $dst" >&2
         return 1
       }
