@@ -106,7 +106,7 @@ fkill() {
     printf '%s\n' "$confirm_processes"
   } >/dev/tty
 
-  if ! IFS= ask_confirmation "Confirm?" </dev/tty 2>/dev/tty; then
+  if ! IFS= ask_confirmation "Confirm?" yes </dev/tty 2>/dev/tty; then
     clprint info "Cancelled."
     return 0
   fi
@@ -188,7 +188,7 @@ tks() {
     printf '%s\n' "$sessions"
   } >/dev/tty
 
-  if ! IFS= ask_confirmation "Confirm?" </dev/tty 2>/dev/tty; then
+  if ! IFS= ask_confirmation "Confirm?" yes </dev/tty 2>/dev/tty; then
     clprint info "Cancelled."
     return 0
   fi

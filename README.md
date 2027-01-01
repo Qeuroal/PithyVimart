@@ -94,7 +94,7 @@
 若有步骤失败, 脚本会继续处理其余独立项目, 最后返回非零状态, 不显示安装完成提示.
 
 > [!TIP]
-> `make build` 可选择地安装依赖项. 其先显示依赖及用途, 然后分别询问是否安装必选包和整组可选包. Linux 安装需要 root 或 sudo 权限, macOS 使用 Homebrew, 安装必选包前需要 Xcode Command Line Tools.
+> `make build` 可选择地安装依赖项. 其先显示依赖及用途, 然后分别询问是否安装必选包和整组可选包. 普通模式和 `LOCAL=1` 两组均默认跳过 `[y/N]`. Linux 安装需要 root 或 sudo 权限, macOS 使用 Homebrew, 安装必选包前需要 Xcode Command Line Tools.
 
 > [!TIP]
 > **proxy**
@@ -102,7 +102,7 @@
 
 ### 命令行增强工具
 
-运行 `make enhance` 可以批量确认安装 `yazi`、`dust`、`lazygit`、`eza`、`bat`、`zoxide`、`starship`、`delta`、`uv`、`tmux` 和 `go`. 软件包安装支持 Arch Linux / Manjaro、Fedora、Ubuntu 和 macOS.
+运行 `make enhance` 可以批量确认安装 `yazi`、`dust`、`lazygit`、`eza`、`bat`、`zoxide`、`starship`、`delta`、`uv`、`tmux` 和 `go`. 普通模式和 `LOCAL=1` 均默认确认安装 `[Y/n]`, 重新下载并覆盖已有压缩包仍默认取消. 软件包安装支持 Arch Linux / Manjaro、Fedora、Ubuntu 和 macOS.
 
 如果只想安装到用户目录, 运行 `make enhance LOCAL=1`. 该模式跳过系统包管理器和 sudo 检查, 支持上述工具中除 Go 外的 10 个工具. 安装目录默认为 `~/.local`, 可在提示时更改.
 
@@ -130,7 +130,7 @@ tmux 下载使用 curl、jq 和 tar, 不复用旧压缩包. 验证版本后安�
 
 在仓库根目录运行 `make update_deps`. 该命令用 Bash 检查 `make build` 和 `make enhance` 的软件依赖. 未安装的工具会跳过, 不同步配置、字体、Shell 插件或 Mason 包.
 
-本地安装、替换及移除旧入口默认选择是 `[Y/n]`. 刷新 APT 索引和升级系统包默认选择否 `[y/N]`. 回车接受默认值, 输入结束时取消当前确认.
+升级系统包、本地安装、替换及移除旧入口默认选择是 `[Y/n]`. 刷新 APT 索引默认选择否 `[y/N]`. 回车接受默认值, 输入结束时取消当前确认.
 
 一次只运行一个升级实例. 升级期间请勿手动替换相关命令入口.
 

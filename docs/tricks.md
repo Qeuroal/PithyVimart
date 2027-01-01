@@ -47,7 +47,7 @@ Neovim 会重新读取启动配置, 并在当前界面恢复打开的文件, 标
 - `tconda` 同步当前环境. 如果没有激活 Conda 环境, 默认使用 `base`.
 - `tconda myenv` 同步指定的环境 `myenv`. 激活操作只在子 Shell 中生效, 不会切换当前 Shell 的环境.
 
-确认后, 函数会把 `CONDA_DEFAULT_ENV`、`CONDA_PREFIX` 和 `PATH` 写入当前 tmux 服务端的全局环境. 直接回车会取消.
+看到 `[Y/n]` 提示时, 回车确认同步, 输入 `n` 取消. 确认后, 函数会把 `CONDA_DEFAULT_ENV`、`CONDA_PREFIX` 和 `PATH` 写入当前 tmux 服务端的全局环境.
 
 ```bash
 tconda myenv

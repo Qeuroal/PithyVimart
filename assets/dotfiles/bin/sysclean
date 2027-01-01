@@ -445,7 +445,7 @@ def process(names: list[str], dry_run: bool) -> int:
             confirmed = preview(name, target, dry_run, before)
             if dry_run or not confirmed:
                 continue
-            if input(f":: {target.action}? [y/N] ").strip().lower() not in ("y", "yes"):
+            if input(f":: {target.action}? [Y/n] ").strip().lower() not in ("", "y", "yes"):
                 continue
             clean(name, target, confirmed)
             completed.append(result_row(name, before, measure(target.path)))
@@ -462,7 +462,7 @@ def process(names: list[str], dry_run: bool) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, allow_abbrev=False,
-        epilog="无参数时打开菜单. 清理需要交互终端, 输入 y 确认, 回车跳过.",
+        epilog="无参数时打开菜单. 清理需要交互终端, 回车确认, 输入 n 跳过.",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--list", action="store_true", help="只读巡检系统与用户缓存")

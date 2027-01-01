@@ -194,6 +194,7 @@ esac""")
         output = self.invoke("--dry-run")
         self.assertIn(old.name, output)
         self.assertNotIn("[y/N]", output)
+        self.assertNotIn("[Y/n]", output)
         self.assertNotIn(":: 清理完成", output)
         self.assertNotIn(previous.name, output)
         self.assertTrue(old.exists())
@@ -229,22 +230,26 @@ esac""")
         self.assertTrue(old.exists())
 
     def test_cancel_and_confirm(self):
-        self.invoke("pip", keys="\n")
+        self.invoke("pip", keys="n\n")
         self.assertFalse(self.log.exists())
         self.invoke("pip", "pip", keys="yes\n")
         expected = f"{self.bin}/pip cache purge --cache-dir {self.cache}/pip"
         self.assertEqual(self.log.read_text().splitlines(), [expected])
 
-    def test_compact_prompt_defaults_to_skip(self):
-        for keys in ("\n", "n\n", "invalid\n"):
+    def test_eof_aborts_cleanup(self):
+        self.invoke("pip", keys="\x04", code=1)
+        self.assertFalse(self.log.exists())
+
+    def test_compact_prompt_defaults_to_confirm(self):
+        for keys in ("n\n", "invalid\n"):
             output = self.invoke("npm", keys=keys)
             self.assertIn("npm 缓存目录: ~/.npm/_cacache", output)
-            self.assertIn(":: 校验 npm 缓存并回收无用条目? [y/N] ", output)
+            self.assertIn(":: 校验 npm 缓存并回收无用条目? [Y/n] ", output)
             self.assertNotIn("已完成", output)
             self.assertNotIn(":: 清理完成", output)
             self.assertNotIn("--logs-max", output)
             self.assertFalse(self.log.exists())
-        self.invoke("npm", "pip", keys="y\nY\n")
+        self.invoke("npm", "pip", keys="\nY\n")
         self.assertEqual(len(self.log.read_text().splitlines()), 2)
 
     def test_directory_summary_uses_unrounded_bytes_per_target(self):
@@ -319,7 +324,7 @@ exit "$NPM_RESULT"
             output = io.StringIO()
             with mock.patch("tempfile.TemporaryDirectory") as temporary, contextlib.redirect_stdout(output):
                 self.assertEqual(app["process"](["npm"], True), 0)
-                with mock.patch("builtins.input", return_value=""):
+                with mock.patch("builtins.input", return_value="n"):
                     self.assertEqual(app["process"](["npm"], False), 0)
                 temporary.assert_not_called()
             self.assertIn("--logs-dir", output.getvalue())

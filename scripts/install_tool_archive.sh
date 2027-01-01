@@ -304,8 +304,8 @@ function install_tool_archive() (
     fi
     clprint warning "$download_hint" >&2
     while :; do
-      IFS= read_prompt "Install $tool from the downloaded archive? [y]es/[n]o/[c]ancel: " answer || return 2
-      case "$answer" in
+      IFS= read_prompt "Install $tool from the downloaded archive? [Y]es/[n]o/[c]ancel: " answer || return 2
+      case "${answer:-y}" in
         c|C) return 2 ;;
         n|N|no|No|NO) return 0 ;;
         y|Y|yes|Yes|YES)

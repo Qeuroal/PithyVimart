@@ -189,7 +189,7 @@ tconda() (
     conda activate base || return 1
   fi
 
-  ask_confirmation "将 $CONDA_DEFAULT_ENV ($CONDA_PREFIX) 及其 PATH 同步到 tmux 全局环境?" || return 1
+  ask_confirmation "将 $CONDA_DEFAULT_ENV ($CONDA_PREFIX) 及其 PATH 同步到 tmux 全局环境?" yes || return 1
 
   tmux set-environment -g CONDA_DEFAULT_ENV "$CONDA_DEFAULT_ENV" \; \
     set-environment -g CONDA_PREFIX "$CONDA_PREFIX" \; \

@@ -192,7 +192,8 @@ stub dpkg <<'EOF'
 [[ $2 != "$4" ]]
 EOF
 stub apt-get </dev/null
-update $'y\ny\ny\n'
+update $'y\n\ny\n'
+grep -Fq 'Upgrade with apt-get: git? [Y/n]' "$home/out"
 grep -q 'apt-get install --only-upgrade --no-remove git$' "$home/log"
 [[ -x "$commands/batcat" && -L "$bin/bat" ]]
 echo 'APT package upgrade and local fallback OK'

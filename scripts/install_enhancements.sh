@@ -125,7 +125,7 @@ function install_enhancements() {
   printf 'Enhancement packages\n'
   print_package_info "${requested_packages[@]}" "${direct_downloads[@]}" "${pdf_packages[@]}"
   printf '\n'
-  ask_confirmation "Install missing or outdated enhancement tools?" || return 0
+  ask_confirmation "Install missing or outdated enhancement tools?" yes || return 0
 
   if [[ "$local_only" == 1 ]] || (( ${#requested_packages[@]} == 0 && ${#pdf_packages[@]} == 0 )); then
     clprint info "Using archives from $HOME/Downloads or GitHub releases."

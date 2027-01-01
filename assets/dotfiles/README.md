@@ -37,6 +37,10 @@ flowchart TB
 > [!TIP]
 > Make 命令的缩写见 [Makefile 的目标列表](../../Makefile:5).
 
+### 交互确认
+
+`tconda`、`fkill` 和 `tks` 提示 `[Y/n]` 时, 回车会同步环境、终止选中的进程或关闭指定的 tmux 会话. 输入 `n` 取消.
+
 ### Linux 磁盘巡检和清理
 
 加载上述 dotfiles 后, 新开的 Bash 和 Zsh 交互终端可直接使用 `sysclean`. 也可以从仓库根目录执行
@@ -48,7 +52,7 @@ flowchart TB
 | `sysclean --large [目录]` | 只读列出占用最大的 20 个文件和一级目录大小, 默认扫描家目录 |
 | `sysclean --dry-run` | 预览所有可维护项. 可加项目名缩小范围, 例如 `sysclean --dry-run yay pip` |
 | `sysclean` | 用 fzf 选择项目, Tab 多选, Enter 查看, Esc 退出. 无 fzf 时输入项目名 |
-| `sysclean yay pip` | 逐项询问 `[y/N]`, 输入 `y` 或 `yes` 确认, 回车跳过 |
+| `sysclean yay pip` | 逐项询问 `[Y/n]`, 回车确认, 输入 `n` 跳过 |
 | `sysclean --help` | 查看选项和项目名 |
 
 清理仅限下列目录. `$XDG_CACHE_HOME` 未设置时使用 `~/.cache`. 工具会显式指定缓存路径,

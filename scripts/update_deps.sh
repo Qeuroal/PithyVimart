@@ -98,7 +98,7 @@ function upgrade_arch_source() {
     return 0
   fi
   (( ${#pending[@]} )) || return 0
-  if ! ask_confirmation "Upgrade with $source: ${pending[*]}?"; then
+  if ! ask_confirmation "Upgrade with $source: ${pending[*]}?" yes; then
     declined+=("${pending[@]}")
   elif [[ "$source" == yay ]]; then
     yay -S --needed --aur "${pending[@]}"
@@ -185,7 +185,7 @@ function upgrade_packages() {
     regular+=("$p")
   done
   if (( ${#regular[@]} )); then
-    if ask_confirmation "Upgrade with $manager: ${regular[*]}?"; then
+    if ask_confirmation "Upgrade with $manager: ${regular[*]}?" yes; then
       case "$manager" in
         apt-get) asroot apt-get install --only-upgrade --no-remove "${regular[@]}" || return 1 ;;
         dnf) asroot dnf upgrade "${regular[@]}" || return 1 ;;
